@@ -24,6 +24,7 @@ jobs:
           - os: macos-latest      # Apple Silicon (M1 and newer)
             asset: VirtualOffice-macOS.zip
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: agent
@@ -45,8 +46,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          pyinstaller --noconfirm --onefile --windowed --name VirtualOffice --icon icon.png --add-data "build_config.json;." vc_desktop.py
-          ./dist/VirtualOffice.exe --selftest "$PWD/selftest.json"
+          pyinstaller --noconfirm --onefile --windowed --name VirtualOffice --icon icon.png --add-data "build_config.json;." \
+            --hidden-import _cffi_backend --collect-binaries nacl vc_desktop.py
+          timeout 120 ./dist/VirtualOffice.exe --selftest "$PWD/selftest.json" || true
           for i in $(seq 1 30); do [ -f selftest.json ] && break; sleep 2; done
           cat selftest.json && grep -q '"ok": true' selftest.json
           cd dist && 7z a ../${{ matrix.asset }} VirtualOffice.exe
@@ -54,8 +56,8 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           pyinstaller --noconfirm --windowed --name VirtualOffice --icon icon.png --add-data "build_config.json:." \
-            --osx-bundle-identifier com.virtualoffice.attendance vc_desktop.py
-          ./dist/VirtualOffice.app/Contents/MacOS/VirtualOffice --selftest "$PWD/selftest.json"
+            --hidden-import _cffi_backend --collect-binaries nacl --osx-bundle-identifier com.virtualoffice.attendance vc_desktop.py
+          timeout 120 ./dist/VirtualOffice.app/Contents/MacOS/VirtualOffice --selftest "$PWD/selftest.json" || true
           cat selftest.json && grep -q '"ok": true' selftest.json
           ditto -c -k --keepParent dist/VirtualOffice.app ${{ matrix.asset }}
       - uses: actions/upload-artifact@v4
