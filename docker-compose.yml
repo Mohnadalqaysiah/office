@@ -1,0 +1,59 @@
+# Local:       docker compose up -d --build                      -> http://localhost:8000
+# Production:  docker compose --profile prod up -d --build        -> https://$DOMAIN (Caddy, automatic TLS)
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      VC_OWNER_PASSWORD: ${VC_OWNER_PASSWORD:?set in .env}
+      VC_APP_PASSWORD: ${VC_APP_PASSWORD:?set in .env}
+      VC_PLATFORM_PASSWORD: ${VC_PLATFORM_PASSWORD:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL_OWNER: postgresql+psycopg://vc_owner:${VC_OWNER_PASSWORD}@db:5432/vc
+      DATABASE_URL_APP: postgresql+psycopg://vc_app:${VC_APP_PASSWORD}@db:5432/vc
+      DATABASE_URL_PLATFORM: postgresql+psycopg://vc_platform:${VC_PLATFORM_PASSWORD}@db:5432/vc
+      TEST_DATABASE_URL_OWNER: postgresql+psycopg://vc_owner:${VC_OWNER_PASSWORD}@db:5432/vc_test
+      TEST_DATABASE_URL_APP: postgresql+psycopg://vc_app:${VC_APP_PASSWORD}@db:5432/vc_test
+      TEST_DATABASE_URL_PLATFORM: postgresql+psycopg://vc_platform:${VC_PLATFORM_PASSWORD}@db:5432/vc_test
+    ports:
+      - "${APP_PORT:-8000}:8000"
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["prod"]
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

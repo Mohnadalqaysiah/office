@@ -1,0 +1,5 @@
+# Production reverse proxy: automatic HTTPS (Let's Encrypt) for your subdomain; WebSockets pass through.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:8000
+}

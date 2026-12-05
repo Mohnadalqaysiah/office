@@ -1,0 +1,62 @@
+import { lazy, Suspense, type ReactNode } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { useSession } from './session'
+import Landing from './pages/Landing'
+import Login from './pages/Login'
+import Register from './pages/Register'
+import AcceptInvite from './pages/AcceptInvite'
+import OrgPicker from './pages/OrgPicker'
+import Shell from './pages/app/Shell'
+import Overview from './pages/app/Overview'
+import Employees from './pages/app/Employees'
+import Departments from './pages/app/Departments'
+import Attendance from './pages/app/Attendance'
+import Policies from './pages/app/Policies'
+import Subscription from './pages/app/Subscription'
+import Settings from './pages/app/Settings'
+import AuditLog from './pages/app/AuditLog'
+import MyWork from './pages/app/MyWork'
+import Devices from './pages/app/Devices'
+import Onboarding from './pages/app/Onboarding'
+import PlatformApp from './pages/platform/PlatformApp'
+
+const Office = lazy(() => import('./pages/app/Office'))
+const Studio = lazy(() => import('./pages/app/Studio'))
+
+function Protected({ children }: { children: ReactNode }) {
+  const s = useSession(), loc = useLocation()
+  if (!s.ready) return <div className="pub"><div className="mute">جارٍ التحميل…</div></div>
+  if (!s.user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname)}`} replace />
+  if (!s.ctx) return <OrgPicker />
+  return <>{children}</>
+}
+
+const Wait = () => <div className="pub"><div className="mute">جارٍ تحميل المحرك ثلاثي الأبعاد…</div></div>
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/invite/accept" element={<AcceptInvite />} />
+      <Route path="/platform/*" element={<PlatformApp />} />
+      <Route path="/office" element={<Protected><Suspense fallback={<Wait />}><Office /></Suspense></Protected>} />
+      <Route path="/app" element={<Protected><Shell /></Protected>}>
+        <Route index element={<Overview />} />
+        <Route path="me" element={<MyWork />} />
+        <Route path="avatar" element={<Suspense fallback={<Wait />}><Studio /></Suspense>} />
+        <Route path="devices" element={<Devices />} />
+        <Route path="employees" element={<Employees />} />
+        <Route path="departments" element={<Departments />} />
+        <Route path="attendance" element={<Attendance />} />
+        <Route path="policies" element={<Policies />} />
+        <Route path="subscription" element={<Subscription />} />
+        <Route path="settings" element={<Settings />} />
+        <Route path="audit" element={<AuditLog />} />
+        <Route path="onboarding" element={<Onboarding />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
