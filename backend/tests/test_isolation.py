@@ -384,11 +384,12 @@ def test_T20_avatars_are_tenant_scoped_and_validated(client, world):
     assert client.post(f"/api/v1/employees/{b_emp}/avatar/reset", headers=H(A["owner"], A["org"])).status_code == 404
     h = H(A["eng_emp"], A["org"])
     cur = client.get("/api/v1/me/avatar", headers=h).json()
-    bad = {**cur["appearance"], "outfit": [{"item": "b-company-uniform"}]}
+    assert cur["appearance"]["schema"] == "vc.avatar/2"
+    bad = {**cur["appearance"], "model": "b-company-uniform"}
     assert client.put("/api/v1/me/avatar", json={"appearance": bad}, headers=h).status_code == 422
-    agal_only = {**cur["appearance"], "gender": "MALE", "outfit": [{"item": "thobe_saudi"}, {"item": "agal"}]}
-    assert client.put("/api/v1/me/avatar", json={"appearance": agal_only}, headers=h).status_code == 422
-    good = {**cur["appearance"], "gender": "MALE", "outfit": [{"item": "thobe_saudi", "tints": {"cloth": "#f6f5f1"}}, {"item": "shemagh"}, {"item": "agal"}]}
+    wrong_gender = {**cur["appearance"], "gender": "MALE", "model": "f_abaya"}
+    assert client.put("/api/v1/me/avatar", json={"appearance": wrong_gender}, headers=h).status_code == 422
+    good = {**cur["appearance"], "gender": "MALE", "model": "m_shemagh"}
     r = client.put("/api/v1/me/avatar", json={"appearance": good}, headers=h)
     assert r.status_code == 200, r.text
     assert client.get("/api/v1/me/avatar", headers=h).json()["rev"] == cur["rev"] + 1

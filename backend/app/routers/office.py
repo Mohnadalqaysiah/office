@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from ..avatars import normalize_appearance
 from ..layout import desk_refs, validate_layout, default_layout
 from ..models import (Avatar, Department, Desk, EmployeeProfile, Floor, Membership, PresenceState, Role, User)
 from ..db import platform_session
@@ -52,7 +53,7 @@ def scene(ctx: TenantContext = Depends(require("office.view"))):
              "full_name": u.full_name, "job_title": p.job_title, "role": role.key,
              "department": {"id": str(d.id), "name": d.name, "color": d.color} if d else None,
              "desk_ref": desk_by_prof.get(p.id), "is_me": p.id == (ctx.profile.id if ctx.profile else None),
-             "avatar": av.appearance if av else None, "avatar_rev": av.rev if av else 0,
+             "avatar": normalize_appearance(av.appearance, p.gender or "MALE") if av else None, "avatar_rev": av.rev if av else 0,
              "presence": {"state": state, "since": ps.since.isoformat() if ps else None}}
         if lvl == "full":
             e["presence"]["app"] = ps.app if ps else None

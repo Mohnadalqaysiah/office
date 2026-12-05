@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from ..avatars import CATALOG, DEFAULT_POLICY, PRESETS, default_appearance, validate_appearance
+from ..avatars import CATALOG, MODELS, PRESETS, clean_policy, default_appearance, normalize_appearance, validate_appearance
 from ..models import Avatar, AvatarPolicy, EmployeeProfile
 from ..presence import queue_publish
 from ..security import now
@@ -17,16 +17,19 @@ router = APIRouter(prefix="/api/v1", tags=["avatars"])
 
 def policy(ctx: TenantContext) -> dict:
     p = ctx.db.get(AvatarPolicy, ctx.org_id)
-    return {**DEFAULT_POLICY, **(p.config if p else {})}
+    return clean_policy(p.config if p else {})
 
 
 @router.get("/avatar-catalog")
 def catalog(ctx: TenantContext = Depends(require("self.avatar"))):
     pol = policy(ctx)
-    modest = {"hijab", "abaya_classic", "abaya_open", "modest_coat"}
-    items = {k: v for k, v in CATALOG["items"].items() if v["cat"] in pol["allowed_categories"] or k in modest}
-    return {"bodies": CATALOG["bodies"], "items": items, "palettes": CATALOG["palettes"], "categories": CATALOG["categories"],
-            "presets": {k: v for k, v in PRESETS.items()}, "policy": pol}
+    models = {k: v for k, v in MODELS.items() if v["cat"] in pol["allowed_categories"] or v["modest"]}
+    return {"models": models, "categories": CATALOG["categories"], "presets": PRESETS, "policy": pol}
+
+
+def _gender(ctx: TenantContext, a: Avatar) -> str:
+    p = ctx.db.execute(select(EmployeeProfile).where(EmployeeProfile.membership_id == a.membership_id)).scalar_one_or_none()
+    return p.gender if p and p.gender in ("MALE", "FEMALE") else "MALE"
 
 
 def _get_avatar(ctx: TenantContext, membership_id) -> Avatar:
@@ -42,7 +45,7 @@ def _get_avatar(ctx: TenantContext, membership_id) -> Avatar:
 @router.get("/me/avatar")
 def get_mine(ctx: TenantContext = Depends(require("self.avatar"))):
     a = _get_avatar(ctx, ctx.membership_id)
-    return {"appearance": a.appearance, "rev": a.rev}
+    return {"appearance": normalize_appearance(a.appearance, _gender(ctx, a)), "rev": a.rev}
 
 
 class Save(BaseModel):
@@ -58,7 +61,7 @@ def _save(ctx, a: Avatar, doc: dict, prof_id):
     a.appearance, a.rev, a.updated_at = doc, a.rev + 1, now()
     if prof_id:
         queue_publish(ctx.db, ctx.org_id, {"type": "avatar.updated", "employee_id": str(prof_id), "rev": a.rev})
-    return {"ok": True, "rev": a.rev, "appearance": a.appearance}
+    return {"ok": True, "rev": a.rev, "appearance": normalize_appearance(a.appearance)}
 
 
 @router.put("/me/avatar")
@@ -75,7 +78,7 @@ def put_mine(body: Save, ctx: TenantContext = Depends(require("self.avatar"))):
 def get_emp(profile_id: uuid.UUID, ctx: TenantContext = Depends(require("employees.view"))):
     p = load_profile(ctx, profile_id, "employees.view")
     a = _get_avatar(ctx, p.membership_id)
-    return {"appearance": a.appearance, "rev": a.rev}
+    return {"appearance": normalize_appearance(a.appearance, _gender(ctx, a)), "rev": a.rev}
 
 
 @router.post("/employees/{profile_id}/avatar/reset")
@@ -104,7 +107,7 @@ def get_policy(ctx: TenantContext = Depends(require("organization.view"))):
 
 @router.put("/avatar-policy")
 def put_policy(body: PolicyBody, ctx: TenantContext = Depends(require("avatars.policy.manage"))):
-    if set(body.allowed_categories) - set(CATALOG["categories"]):
+    if not body.allowed_categories or set(body.allowed_categories) - set(CATALOG["categories"]):
         err(422, "UNKNOWN_CATEGORY")
     for k, g in ((body.default_male, "MALE"), (body.default_female, "FEMALE")):
         if k not in PRESETS or PRESETS[k]["doc"]["gender"] != g:

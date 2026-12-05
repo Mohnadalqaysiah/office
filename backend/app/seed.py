@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from nacl.signing import SigningKey
 from sqlalchemy import select
 
-from .avatars import CLOTH_WHITE, DARK, HAIR, HIJAB, PRESETS, SKIN, SUIT
+from .avatars import MODELS
 from .db import platform_session, tenant_session
 from .models import (AttendanceSession, Avatar, BreakSession, Department, Desk, Device, EmployeeProfile, Membership,
                      Organization, PresenceState, ActivityEvent, Role, User)
@@ -64,28 +64,19 @@ COMPANIES = [
 SHARED_USER = "huda"  # Huda belongs to two companies: shows one identity, two memberships
 
 
-def _vary(preset: str, seed: int, name: str) -> dict:
+# old look names in the people tables -> pools of realistic models (varied per person)
+LOOKS = {"arab_male_traditional": ["m_shemagh", "m_ghutra"], "arab_male_ghutra": ["m_ghutra", "m_shemagh"],
+         "arab_male_bisht": ["m_ghutra"], "male_business": ["m_suit_navy", "m_suit_black", "m_suit_dark", "m_suit_purple", "m_shirt_white"],
+         "male_casual": ["m_casual_blue", "m_casual_chinos", "m_casual_blazer"], "arab_female_abaya": ["f_abaya", "f_hijab_dress"],
+         "female_business_modest": ["f_suit_black", "f_suit_pinstripe", "f_suit_burgundy", "f_suit_skirt"],
+         "female_casual": ["f_blouse_skirt", "f_cardigan", "f_casual_jacket"]}
+
+
+def _vary(look: str, seed: int, name: str) -> dict:
     r = random.Random(seed)
-    doc = {**PRESETS[preset]["doc"], "schema": "vc.avatar/1", "display_name": name}
-    doc["skin"] = r.choice(SKIN[:6])
-    doc["hair"] = {**doc["hair"], "color": r.choice(HAIR[:6])}
-    out = []
-    for o in doc["outfit"]:
-        o = {**o, "tints": dict(o.get("tints", {}))}
-        if o["item"] in ("thobe_saudi", "kandura"):
-            o["tints"]["cloth"] = r.choice(CLOTH_WHITE[:5])
-        if o["item"] == "hijab":
-            o["tints"]["cloth"] = r.choice(HIJAB)
-        if o["item"].startswith("abaya"):
-            o["tints"]["cloth"] = r.choice(DARK[:5])
-        if o["item"] in ("suit_male",):
-            c = r.choice(SUIT[:5]); o["tints"] = {"top": c, "bottom": c}
-        if o["item"] == "modest_coat":
-            o["tints"]["cloth"] = r.choice(SUIT + ["#2f6f73"])
-        out.append(o)
-    doc["outfit"] = out
-    doc["height"] = r.choice(["regular", "regular", "tall", "short"])
-    return doc
+    model = r.choice(LOOKS[look])
+    return {"schema": "vc.avatar/2", "gender": MODELS[model]["gender"], "model": model, "display_name": name,
+            "height": r.choice(["regular", "regular", "tall", "short"])}
 
 
 def _user(db, email, name, name_en):

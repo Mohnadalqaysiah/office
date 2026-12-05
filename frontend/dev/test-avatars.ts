@@ -1,30 +1,33 @@
+// Dev harness: renders realistic avatars with the real engine + poses.
+//   /dev/test.html?models=m_shemagh,f_abaya&pose=sitType     line-up
+//   /dev/test.html?thumb=1   then window.shot(key) -> JPEG data URL (Studio gallery thumbnails)
 import * as BABYLON from 'babylonjs'
-import { createAvatar, type Appearance } from '../src/engine/avatar'
+import { createAvatar, type AvatarInstance } from '../src/engine/avatar'
 const canvas = document.getElementById('c') as HTMLCanvasElement
-const engine = new BABYLON.Engine(canvas, true); const scene = new BABYLON.Scene(engine); scene.useRightHandedSystem = true
-scene.clearColor = new BABYLON.Color4(.82, .84, .87, 1)
-const q = new URLSearchParams(location.search)
+const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true }); const scene = new BABYLON.Scene(engine); scene.useRightHandedSystem = true
+const q = new URLSearchParams(location.search), thumb = q.has('thumb')
+scene.clearColor = thumb ? new BABYLON.Color4(0.16, 0.2, 0.25, 1) : new BABYLON.Color4(.82, .84, .87, 1)
 const cam = new BABYLON.ArcRotateCamera('c', +(q.get('a') || Math.PI / 2), +(q.get('b') || 1.4), +(q.get('r') || 7), new BABYLON.Vector3(+(q.get('tx') || 0), +(q.get('ty') || 0.95), 0), scene)
-new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.3, 1, 0.5), scene).intensity = 0.8
-const d = new BABYLON.DirectionalLight('d', new BABYLON.Vector3(-0.3, -1, -0.6), scene); d.intensity = 0.8
-BABYLON.MeshBuilder.CreateGround('g', { width: 20, height: 20 }, scene)
-const M = (o: any[], extra: any = {}): Appearance => ({ schema: 'vc.avatar/1', gender: 'MALE', skin: '#c08560', height: 'regular', hair: { style: 'short', color: '#1b1310' }, beard: { on: true, color: '#1b1310' }, outfit: o, display_name: 'Test', ...extra })
-const Fm = (o: any[], extra: any = {}): Appearance => ({ schema: 'vc.avatar/1', gender: 'FEMALE', skin: '#d4a07a', height: 'regular', hair: { style: 'long', color: '#3a2618' }, outfit: o, display_name: 'Test', ...extra })
-const ALL = [
-  M([{ item: 'thobe_saudi' }, { item: 'shemagh' }, { item: 'agal' }]),
-  M([{ item: 'thobe_saudi' }, { item: 'ghutra' }, { item: 'agal' }, { item: 'bisht', tints: { cloth: '#141414' } }]),
-  M([{ item: 'suit_male', tints: { top: '#1f2633', bottom: '#1f2633' } }, { item: 'glasses' }, { item: 'watch' }, { item: 'badge' }]),
-  Fm([{ item: 'abaya_open', tints: { cloth: '#141414', trim: '#bfbfbf' } }, { item: 'hijab', tints: { cloth: '#141414' } }]),
-  Fm([{ item: 'modest_coat', tints: { cloth: '#2f6f73' } }, { item: 'hijab', tints: { cloth: '#c9a9a6' } }]),
-  Fm([{ item: 'casual_female' }, { item: 'glasses' }]),
-]
+if (thumb) { cam.alpha = Math.PI / 2 - 0.3; cam.beta = 1.5; cam.radius = 3.0; cam.target.y = 0.9; cam.fov = 0.62 }
+const h = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.2, 1, 0.6), scene); h.intensity = 0.85; h.groundColor = new BABYLON.Color3(0.35, 0.33, 0.32)
+const d = new BABYLON.DirectionalLight('d', new BABYLON.Vector3(-0.4, -0.8, -0.9), scene); d.intensity = 1.2
+const rim = new BABYLON.DirectionalLight('r', new BABYLON.Vector3(0.6, -0.2, 1), scene); rim.intensity = 0.45
+if (!thumb) BABYLON.MeshBuilder.CreateGround('g', { width: 20, height: 20 }, scene)
 const pose = q.get('pose') || 'stand'
-const sel = q.get('only'); const docs = sel ? sel.split(',').map(i => ALL[+i]) : ALL
-;(async () => {
-  const avs: any[] = []
-  for (let i = 0; i < docs.length; i++) { const a = await createAvatar(scene, docs[i], { company: 'Nebras' }); a.holder.position.x = (i - 2.5) * 1.1; a.switchPose(pose); a.blend = 1; avs.push(a) }
-  let t = 0
-  scene.onBeforeRenderObservable.add(() => { t += 0.016; for (const a of avs) { a.phase = 0.9; a.animate(0.016, t) } })
-  ;(window as any).ready = true
-})().catch(e => { console.error(e); (window as any).ready = true })
+let t = 0, avs: AvatarInstance[] = []
+scene.onBeforeRenderObservable.add(() => { t += 0.016; for (const a of avs) { a.phase = 0.9; a.animate(0.016, t) } })
+const place = async (keys: string[]) => {
+  avs.forEach(a => a.dispose()); avs = []
+  for (let i = 0; i < keys.length; i++) {
+    const g = keys[i].startsWith('f_') ? 'FEMALE' : 'MALE'
+    const a = await createAvatar(scene, { schema: 'vc.avatar/2', gender: g, model: keys[i] })
+    a.holder.position.x = (i - (keys.length - 1) / 2) * 0.95; a.switchPose(thumb ? 'studio' : pose); a.blend = 1; avs.push(a)
+  }
+}
+;(window as any).shot = async (key: string) => {
+  await place([key]); await scene.whenReadyAsync(); for (let i = 0; i < 4; i++) scene.render()
+  return canvas.toDataURL('image/jpeg', 0.86)
+}
+;(async () => { if (!thumb) await place((q.get('models') || 'm_suit_navy,f_suit_black').split(',')); (window as any).ready = true })()
+  .catch(e => { console.error(e); (window as any).ready = true })
 engine.runRenderLoop(() => scene.render())

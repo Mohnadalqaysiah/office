@@ -1,7 +1,7 @@
 // Office engine: builds a company's office from its layout document (vc.office-layout/1) and animates
 // avatars from semantic presence states. Ported from the original simulator; geometry is data-driven.
 import * as BABYLON from 'babylonjs'
-import { createAvatar, type AvatarInstance, type Appearance } from './avatar'
+import { createAvatar, normalize, preload, type AvatarInstance, type Appearance } from './avatar'
 
 const V3 = BABYLON.Vector3, C3 = BABYLON.Color3
 type Layout = any
@@ -368,10 +368,11 @@ export class OfficeView {
     for (const [id, av] of this.avs) if (!keep.has(id)) this.removeEmployee(id)
     for (const d of this.desks.values()) d.empId = undefined
     for (const e of list) { if (e.desk_ref && this.desks.has(e.desk_ref)) this.desks.get(e.desk_ref)!.empId = e.id }
+    await preload(this.scene, list.map(e => this.defaultDoc(e).model))
     await Promise.all(list.map(e => this.upsertEmployee(e, true)))
     for (const d of this.desks.values()) this.drawScreen(d, true)
   }
-  private defaultDoc(e: Emp): Appearance { return (e.avatar as Appearance) || { schema: 'vc.avatar/1', gender: 'MALE', skin: '#d4a07a', height: 'regular', hair: { style: 'short', color: '#1b1310' }, outfit: [{ item: 'suit_male' }] } }
+  private defaultDoc(e: Emp): Appearance { return normalize(e.avatar || { gender: (e as any).gender || 'MALE' }) }
   async upsertEmployee(e: Emp, instant = false) {
     let av = this.avs.get(e.id)
     if (!av) {
@@ -382,7 +383,7 @@ export class OfficeView {
       av = { e, a: null, pos: new V3(0, 0, -19.5), heading: Math.PI, path: null, pi: 0, mode: 'hidden', spot: null, standFirst: 0, arr: 0, pick, ring, tag }
       this.avs.set(e.id, av)
       av.loading = true
-      av.a = await createAvatar(this.scene, this.defaultDoc(e), { company: this.company, shadow: this.shadow })
+      av.a = await createAvatar(this.scene, this.defaultDoc(e), { shadow: this.shadow })
       av.loading = false
       if (this.disposed) return
       av.a.holder.setEnabled(false)
@@ -398,11 +399,14 @@ export class OfficeView {
   }
   async updateAvatar(id: string, doc: Appearance) {
     const av = this.avs.get(id); if (!av || !av.a) return
-    if (doc.gender !== av.a.gender) {
-      const old = av.a; const n = await createAvatar(this.scene, doc, { company: this.company, shadow: this.shadow })
-      n.poseName = n.prevPose = old.poseName; n.blend = 1; n.holder.setEnabled(old.holder.isEnabled()); old.dispose(); av.a = n
-    } else av.a.apply(doc, { company: this.company })
-    av.e.avatar = doc
+    const d = normalize(doc)
+    if (d.model !== av.a.model) {
+      const old = av.a; const n = await createAvatar(this.scene, d, { shadow: this.shadow })
+      n.poseName = n.prevPose = old.poseName; n.blend = 1; n.holder.setEnabled(old.holder.isEnabled())
+      n.holder.position.copyFrom(old.holder.position); n.holder.rotation.copyFrom(old.holder.rotation)
+      old.dispose(); av.a = n
+    } else av.a.apply(d)
+    av.e.avatar = d
   }
   removeEmployee(id: string) { const av = this.avs.get(id); if (!av) return; av.a?.dispose(); av.pick.dispose(); av.ring.dispose(); av.tag.remove(); this.avs.delete(id); this.release(id) }
   setPresence(id: string, state: string, extra: any = {}) {

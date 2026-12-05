@@ -11,7 +11,12 @@ const CHILD: Record<string, string> = { Spine: 'Spine1', Spine1: 'Spine2', Spine
   RightHand: 'RightHandMiddle1', LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', LeftFoot: 'LeftToeBase', RightUpLeg: 'RightLeg',
   RightLeg: 'RightFoot', RightFoot: 'RightToeBase' }
 
-export const clean = (n: string) => n.replace(/^.*mixamorig:/, '').replace(/^.*?:/, '')
+// Rocketbox (3ds Max biped) bone names -> the Mixamo names used by the poses
+const BIP: Record<string, string> = { Bip01_Pelvis: 'Hips', Bip01_Spine: 'Spine', Bip01_Spine1: 'Spine1', Bip01_Spine2: 'Spine2', Bip01_Neck: 'Neck', Bip01_Head: 'Head', Bip01_HeadNub: 'HeadTop_End' }
+for (const [s, side] of [['L', 'Left'], ['R', 'Right']]) Object.assign(BIP, {
+  [`Bip01_${s}_Clavicle`]: `${side}Shoulder`, [`Bip01_${s}_UpperArm`]: `${side}Arm`, [`Bip01_${s}_Forearm`]: `${side}ForeArm`, [`Bip01_${s}_Hand`]: `${side}Hand`,
+  [`Bip01_${s}_Finger2`]: `${side}HandMiddle1`, [`Bip01_${s}_Thigh`]: `${side}UpLeg`, [`Bip01_${s}_Calf`]: `${side}Leg`, [`Bip01_${s}_Foot`]: `${side}Foot`, [`Bip01_${s}_Toe0`]: `${side}ToeBase` })
+export const clean = (n: string) => { const k = n.replace(/^.*mixamorig:/, '').replace(/^.*?:/, '').replace(/ /g, '_'); return BIP[k] || k }
 
 export interface Rig {
   root: BABYLON.TransformNode
@@ -47,11 +52,12 @@ export function buildRig(root: BABYLON.TransformNode): Rig {
     const n = byName[b], ch = CHILD[b] && byName[CHILD[b]]
     let dl: BABYLON.Vector3 | null = null
     if (ch) { const dw = pos[CHILD[b]].subtract(pos[b]).normalize(); dl = dw.applyRotationQuaternion(Q.Inverse(restW.get(n))) }
+    else if (b === 'Head') dl = U.clone().applyRotationQuaternion(Q.Inverse(restW.get(n)))
     return { name: b, n, dl, parent: n.parent }
   })
   const hips = byName.Hips
   const hipParentInv = (hips.parent as BABYLON.TransformNode).getWorldMatrix().clone().invert()
-  const height = (pos.HeadTop_End || pos.Head).y
+  const height = pos.HeadTop_End ? pos.HeadTop_End.y : pos.Head.y + 0.12
   return { root, byName, bones, restL, restW, pos, R, U, F, hips, hipRest: pos.Hips.clone(), hipParentInv,
     hipLocalRest: hips.position.clone(), height, tmp: new Map() }
 }

@@ -19,7 +19,7 @@ The reference renders (ref_04, ref_05, ref_16, ref_17, ref_21, ref_23, ref_26, r
 2. **Licensed character system:** a creator tool whose licence explicitly permits exporting characters and clothing for real-time commercial apps (for example Reallusion Character Creator with the appropriate export licence, or MakeHuman base meshes, which are CC0). Clothing is then authored in Marvelous Designer or CLO and retopologised.
 3. **Marketplace garments** (thobe, abaya, shemagh) bought with a real-time licence, then refit and re-rigged to `VC-Humanoid-v1`.
 
-The current placeholders (Ready Player Me sample, Mixamo Michelle and X Bot) are **removed before launch** (00_CURRENT_STATE_AUDIT.md A5).
+**Current state (Dec 2026):** the placeholders (Ready Player Me sample, Mixamo X Bot) and the procedural garments were replaced by 20 realistic, rigged characters from the Microsoft Rocketbox library (MIT licence; includes thobe with shemagh/ghutra/kufi, abaya with hijab, hijab with long dress, business and casual wear). Each character is one GLB (`frontend/public/models/avatars/<key>.glb`, ~1.7 MB); the appearance document is `vc.avatar/2` (`model` key). Conversion steps: `tools/avatars/README.md`. Clothing colours are baked into the textures; per-garment customisation needs the modular route below.
 
 ## 2. Standard skeleton: `VC-Humanoid-v1`
 

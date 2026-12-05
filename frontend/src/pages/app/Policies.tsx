@@ -7,7 +7,8 @@ const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربع�
 
 export default function Policies() {
   const s = useSession()
-  const pol = useApi('/api/v1/monitoring-policy'), ap = useApi('/api/v1/avatar-policy')
+  const pol = useApi('/api/v1/monitoring-policy'), ap = useApi('/api/v1/avatar-policy'), avc = useApi('/api/v1/avatar-catalog')
+  const presets = (g: string) => Object.entries(avc.data?.presets || {}).filter(([, p]: any) => p.doc.gender === g)
   const [cfg, setCfg] = useState<any>(null), [st, setSt] = useState<any>(s.ctx!.organization.settings), [apc, setApc] = useState<any>(null)
   const [msg, setMsg] = useState<[string, string] | null>(null)
   useEffect(() => { if (pol.data) setCfg(pol.data.config) }, [pol.data])
@@ -42,13 +43,12 @@ export default function Policies() {
       {apc && <div className="card" style={{ display: 'grid', gap: 10 }}>
         <h2>سياسة الشخصيات</h2>
         <label className="row"><input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={apc.customization_enabled} onChange={e => setApc({ ...apc, customization_enabled: e.target.checked })} />السماح للموظفين بتخصيص شخصياتهم</label>
-        <div className="row">{[['ARABIAN', 'الملابس العربية التقليدية'], ['BUSINESS', 'الرسمية'], ['CASUAL', 'العصرية'], ['ACCESSORIES', 'الإكسسوارات']].map(([k, l]) =>
+        <div className="row">{[['ARABIAN', 'الملابس العربية التقليدية'], ['BUSINESS', 'الرسمية'], ['CASUAL', 'العصرية']].map(([k, l]) =>
           <label key={k} className="row" style={{ gap: 4 }}><input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={apc.allowed_categories.includes(k)} onChange={e => setApc({ ...apc, allowed_categories: e.target.checked ? [...apc.allowed_categories, k] : apc.allowed_categories.filter((x: string) => x !== k) })} />{l}</label>)}</div>
-        <label className="row"><input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={apc.allow_custom_colors} onChange={e => setApc({ ...apc, allow_custom_colors: e.target.checked })} />السماح بألوان مخصصة</label>
-        <div className="mute small">العباية والحجاب والمعطف المحتشم متاحة دائماً لأي موظفة بغض النظر عن الفئات المسموحة.</div>
+        <div className="mute small">شخصيات العباية والحجاب متاحة دائماً لأي موظفة بغض النظر عن الفئات المسموحة.</div>
         <div className="grid2">
-          <label className="f"><span>الشخصية الافتراضية للرجال</span><select value={apc.default_male} onChange={e => setApc({ ...apc, default_male: e.target.value })}><option value="male_business">رجل أعمال</option><option value="arab_male_traditional">ثوب وشماغ</option><option value="arab_male_ghutra">ثوب وغترة</option><option value="male_casual">عصري</option></select></label>
-          <label className="f"><span>الشخصية الافتراضية للنساء</span><select value={apc.default_female} onChange={e => setApc({ ...apc, default_female: e.target.value })}><option value="female_business_modest">مهنية محتشمة</option><option value="arab_female_abaya">عباية وحجاب</option><option value="female_casual">عصرية</option></select></label>
+          <label className="f"><span>الشخصية الافتراضية للرجال</span><select value={apc.default_male} onChange={e => setApc({ ...apc, default_male: e.target.value })}>{presets('MALE').map(([k, p]: any) => <option key={k} value={k}>{p.name_ar}</option>)}</select></label>
+          <label className="f"><span>الشخصية الافتراضية للنساء</span><select value={apc.default_female} onChange={e => setApc({ ...apc, default_female: e.target.value })}>{presets('FEMALE').map(([k, p]: any) => <option key={k} value={k}>{p.name_ar}</option>)}</select></label>
         </div>
         <button className="btn p" style={{ justifySelf: 'start' }} disabled={!s.can('avatars.policy.manage')} onClick={() => save(() => api('/api/v1/avatar-policy', { method: 'PUT', body: apc }))}>حفظ سياسة الشخصيات</button>
       </div>}
