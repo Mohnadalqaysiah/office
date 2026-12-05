@@ -71,3 +71,36 @@ docker compose exec -T db pg_restore -U postgres -d vc --clean < backup.dump
 - استبدل أصول الشخصيات المؤقتة بموديلات مرخّصة (`docs/AVATAR_ASSET_PIPELINE.md`).
 - فعّل جدار الحماية: `ufw allow 22,80,443/tcp`.
 - خادم واحد يكفي للبداية. عند الحاجة لعدة خوادم يُضاف Redis للبث وحدود المحاولات (مذكور في الوثائق).
+
+## خلف nginx موجود (بدل Caddy)
+
+إذا كان على السيرفر nginx لمواقع أخرى، شغّل المشروع بدون `--profile prod`، ومع `APP_PORT=127.0.0.1:8090` في `.env`، ثم:
+
+```nginx
+map $http_upgrade $vc_conn_upgrade { default upgrade; '' close; }
+server {
+    listen 80;
+    server_name office.example.com;
+    client_max_body_size 20m;
+    location / {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $vc_conn_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;   # استبدال، لا إضافة: يمنع تزوير عنوان IP
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+    }
+}
+```
+
+ثم `certbot --nginx -d office.example.com --redirect`.
+
+> مهم لأمان الحضور: `X-Forwarded-For $remote_addr` (وليس `$proxy_add_x_forwarded_for`)، حتى لا يستطيع أحد إرسال عنوان IP مزيّف لتجاوز فحص الشبكة والدولة.
+
+## تطبيق الحضور (ويندوز / ماك)
+
+يُبنى من GitHub: تبويب **Actions** ← **desktop-app** ← **Run workflow**. يُنشر كإصدار (Release)، وصفحة "أجهزتي" في الموقع تحمّل آخر إصدار تلقائياً.
+عنوان الخادم المدمج في التطبيق: متغير المستودع `VC_SERVER_URL` (افتراضياً `https://office.moshdev.com`).
