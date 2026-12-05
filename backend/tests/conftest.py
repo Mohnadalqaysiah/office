@@ -91,6 +91,8 @@ def build_company(c, tag):
     reg = _register(c, f"co{tag}", f"owner@{tag}.vctest.io")
     org, owner = reg["organization_id"], reg["access_token"]
     h = {"authorization": f"Bearer {owner}", "X-Organization-Id": org}
+    # isolation fixtures clock in from the browser without a registered device (device rules: test_attendance_security.py)
+    assert c.patch("/api/v1/organization", json={"settings": {"device_mode": "any"}}, headers=h).status_code == 200
     # raise the seat limit for the fixture (platform override path is tested separately)
     depts = {d["name_en"]: d["id"] for d in c.get("/api/v1/departments", headers=h).json()["items"]}
     r = c.post("/api/v1/departments", json={"name": "التسويق", "name_en": "Marketing", "color": "#f0b23c"}, headers=h)
@@ -112,6 +114,8 @@ def build_company(c, tag):
                                          "device_name": f"PC-{tag}", "os": "Windows 11", "agent_version": "test"})
     assert r.status_code == 200, r.text
     dev_id = r.json()["device_id"]
+    assert r.json()["status"] == "PENDING"    # employees' devices wait for a manager
+    assert c.post(f"/api/v1/devices/{dev_id}/approve", headers=h).status_code == 200
     # attendance for marketing employee + engineering employee (via agent)
     hm = {"authorization": f"Bearer {mkt_emp}", "X-Organization-Id": org}
     assert c.post("/api/v1/me/attendance/clock-in", headers=hm).status_code == 200

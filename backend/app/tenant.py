@@ -120,12 +120,14 @@ def _ctx_dep(allow_locked: bool):
     return dep
 
 
+# Use with Depends(..., scope="function"): the transaction commits BEFORE the response is sent, so a client that
+# gets 200 always sees its change (FastAPI's default "request" scope commits after the response).
 tenant_ctx = _ctx_dep(False)
 tenant_ctx_owner_locked = _ctx_dep(True)   # billing / export allowed for owner while suspended
 
 
 def require(perm: str):
-    def dep(ctx: TenantContext = Depends(tenant_ctx)) -> TenantContext:
+    def dep(ctx: TenantContext = Depends(tenant_ctx, scope="function")) -> TenantContext:
         if not ctx.can(perm):
             err(403, "FORBIDDEN", f"missing permission {perm}", permission=perm)
         return ctx

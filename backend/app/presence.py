@@ -104,7 +104,8 @@ def is_late(org: Organization, t: datetime, profile: EmployeeProfile) -> bool:
 
 
 def apply_event(db: Session, org: Organization, profile: EmployeeProfile, etype: str, meta: dict | None = None,
-                source="WEB", device_id=None, client_ts=None, client_event_id=None, actor_client=True) -> dict:
+                source="WEB", device_id=None, client_ts=None, client_event_id=None, actor_client=True,
+                session_extra: dict | None = None) -> dict:
     meta = dict(meta or {})
     if etype not in RULES or (actor_client and etype not in CLIENT_TYPES):
         err(422, "UNKNOWN_EVENT")
@@ -122,7 +123,10 @@ def apply_event(db: Session, org: Organization, profile: EmployeeProfile, etype:
     if etype == "employee.clocked_in":
         late = is_late(org, t, profile)
         meta["late"] = late
-        db.add(AttendanceSession(organization_id=org.id, employee_profile_id=profile.id, clock_in=t, source=source, late=late))
+        db.add(AttendanceSession(organization_id=org.id, employee_profile_id=profile.id, clock_in=t, source=source, late=late,
+                                 **(session_extra or {})))
+        if session_extra and session_extra.get("flags"):
+            meta["flags"] = session_extra["flags"]
     elif etype == "employee.clocked_out":
         if open_sess:
             open_sess.clock_out = t

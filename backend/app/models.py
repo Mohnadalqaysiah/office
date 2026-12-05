@@ -264,9 +264,12 @@ class Device(Base):
     os: Mapped[str] = mapped_column(String(60))
     agent_version: Mapped[str] = mapped_column(String(20), default="")
     public_key: Mapped[bytes] = mapped_column(LargeBinary)
-    status: Mapped[str] = mapped_column(String(12), default="ACTIVE")
+    status: Mapped[str] = mapped_column(String(12), default="ACTIVE")   # PENDING (awaiting approval) | ACTIVE | REVOKED
+    kind: Mapped[str] = mapped_column(String(10), default="AGENT")      # AGENT (desktop app) | BROWSER (registered browser)
     enrolled_at: Mapped[datetime] = ts(default_now=True)
     last_seen_at: Mapped[datetime | None] = ts()
+    approved_at: Mapped[datetime | None] = ts()
+    approved_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
 
 
 class EnrollmentCode(Base):
@@ -277,6 +280,7 @@ class EnrollmentCode(Base):
     code_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
     expires_at: Mapped[datetime] = ts(nullable=False)
     used_at: Mapped[datetime | None] = ts()
+    device_status: Mapped[str] = mapped_column(String(12), default="ACTIVE")   # status the enrolled device starts with
 
 
 class PresenceState(Base):
@@ -301,7 +305,31 @@ class AttendanceSession(Base):
     source: Mapped[str] = mapped_column(String(12), default="WEB")
     late: Mapped[bool] = mapped_column(Boolean, default=False)
     ended_reason: Mapped[str | None] = mapped_column(String(40))
+    # where the clock-in came from (shown to the employee too)
+    device_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    ip: Mapped[str | None] = mapped_column(String(64))
+    country: Mapped[str | None] = mapped_column(String(2))
+    network: Mapped[str | None] = mapped_column(String(64))        # "AS48832" or an address prefix when the ISP is unknown
+    network_name: Mapped[str | None] = mapped_column(String(120))
+    flags: Mapped[list] = mapped_column(JSONB, default=list)        # new_network | foreign_country
     __table_args__ = (Index("ix_att_org_emp_in", "organization_id", "employee_profile_id", "clock_in"),)
+
+
+class KnownNetwork(Base):
+    """Networks (internet providers) an employee usually works from. The first one is approved automatically."""
+    __tablename__ = "known_networks"
+    id: Mapped[uuid.UUID] = pk()
+    organization_id: Mapped[uuid.UUID] = org_fk()
+    employee_profile_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("employee_profiles.id", ondelete="CASCADE"))
+    key: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str | None] = mapped_column(String(120))
+    country: Mapped[str | None] = mapped_column(String(2))
+    status: Mapped[str] = mapped_column(String(10), default="PENDING")   # APPROVED | PENDING | REJECTED
+    auto: Mapped[bool] = mapped_column(Boolean, default=False)
+    first_seen_at: Mapped[datetime] = ts(default_now=True)
+    last_seen_at: Mapped[datetime | None] = ts()
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    __table_args__ = (UniqueConstraint("employee_profile_id", "key", name="uq_known_network"),)
 
 
 class BreakSession(Base):

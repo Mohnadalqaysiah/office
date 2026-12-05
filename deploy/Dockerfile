@@ -15,7 +15,7 @@ COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ .
 COPY --from=web /web/dist /app/static
-RUN useradd -u 10001 -m vc && chown -R vc /app && chmod +x /app/entrypoint.sh
+RUN useradd -u 10001 -m vc && mkdir -p /app/data/netinfo && chown -R vc /app && chmod +x /app/entrypoint.sh
 USER vc
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')" || exit 1

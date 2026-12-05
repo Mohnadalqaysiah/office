@@ -9,6 +9,8 @@ import { useApi, fmtTime } from '../../components/ui'
 export default function Overview() {
   const s = useSession()
   const [dept, setDept] = useState('')
+  const sa = useApi(s.can('attendance.view') ? '/api/v1/attendance/alerts?days=1' : null)
+  const nAlerts = sa.data ? sa.data.pending_devices.length + sa.data.pending_networks.length + sa.data.flagged_sessions.length : 0
   const m = useApi(s.can('reports.view') ? `/api/v1/dashboard/metrics${dept ? '?department_id=' + dept : ''}` : null, [dept])
   const depts = useApi('/api/v1/departments')
   const anns = useApi('/api/v1/announcements')
@@ -31,6 +33,8 @@ export default function Overview() {
       </div>
       {!o.onboarding_completed && s.ctx!.role === 'COMPANY_OWNER' && <div className="ok row" style={{ justifyContent: 'space-between' }}><span>أكمل إعداد شركتك: الأقسام، الدوام، السياسة، ودعوة الفريق.</span><Link className="btn s p" to="/app/onboarding">متابعة الإعداد</Link></div>}
       {m.error && <div className="err">{m.error}</div>}
+      {nAlerts > 0 && <Link to="/app/security" className="card" style={{ borderColor: 'var(--amber)', display: 'block', color: 'inherit', textDecoration: 'none' }}>
+        <b>⚠ يحتاج انتباهك:</b> <span className="mute">{[sa.data.pending_devices.length && `${sa.data.pending_devices.length} جهاز بانتظار الموافقة`, sa.data.pending_networks.length && `${sa.data.pending_networks.length} شبكة جديدة`, sa.data.flagged_sessions.length && `${sa.data.flagged_sessions.length} تنبيه حضور اليوم`].filter(Boolean).join(' · ')}</span> <span>←</span></Link>}
       <div className="metrics">{tiles.map(([l, v, c]) => <div className="metric" key={l}><b>{v}</b><span><i className="dot" style={{ background: c }} />{l}</span></div>)}</div>
       <div className="grid2">
         <div className="card">

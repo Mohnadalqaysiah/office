@@ -10,6 +10,7 @@ from ..models import (Announcement, AuditLog, MonitoringPolicy, Organization, Po
                       SubscriptionEvent, SubscriptionPlan, User, Membership)
 from ..db import platform_session
 from ..security import now
+from ..attendance_security import validate_settings
 from ..services import audit, entitlements, seats_used
 from ..tenant import TenantContext, err, require, tenant_ctx, tenant_ctx_owner_locked
 
@@ -28,7 +29,7 @@ def org_json(o: Organization):
 
 
 @router.get("/me/context")
-def my_context(ctx: TenantContext = Depends(tenant_ctx_owner_locked)):
+def my_context(ctx: TenantContext = Depends(tenant_ctx_owner_locked, scope="function")):
     pol = ctx.db.execute(select(MonitoringPolicy).where(MonitoringPolicy.is_default.is_(True))).scalar_one_or_none()
     ack = pol and ctx.db.execute(select(PolicyAcknowledgement.id).where(PolicyAcknowledgement.membership_id == ctx.membership_id,
                                                                         PolicyAcknowledgement.policy_id == pol.id,
@@ -52,15 +53,16 @@ class OrgPatch(Strict):
     onboarding_completed: bool | None = None
 
 
+SECURITY_KEYS = {"device_mode", "require_device_approval", "max_devices", "network_mode", "country_mode", "allowed_countries"}
 SETTINGS_KEYS = {"working_days", "work_start", "work_end", "grace_minutes", "allow_web_clock_in", "office_visibility",
-                 "name_tag", "demo_simulation"}
+                 "name_tag", "demo_simulation"} | SECURITY_KEYS
 
 
 SCHEDULE_KEYS = {"working_days", "work_start", "work_end", "grace_minutes", "allow_web_clock_in", "office_visibility"}
 
 
 @router.patch("/organization")
-def patch_org(body: OrgPatch, ctx: TenantContext = Depends(tenant_ctx)):
+def patch_org(body: OrgPatch, ctx: TenantContext = Depends(tenant_ctx, scope="function")):
     o = ctx.org
     d = body.model_dump(exclude_unset=True)
     schedule_only = set(d) == {"settings"} and set(d["settings"]) <= SCHEDULE_KEYS
@@ -73,6 +75,7 @@ def patch_org(body: OrgPatch, ctx: TenantContext = Depends(tenant_ctx)):
         bad = set(d["settings"]) - SETTINGS_KEYS
         if bad:
             err(422, "UNKNOWN_SETTINGS", ",".join(bad))
+        validate_settings(d["settings"])
         if "demo_simulation" in d["settings"] and not o.settings.get("demo"):
             err(409, "NOT_A_DEMO_ORG", "Simulation is only available for demo companies")
         o.settings = {**o.settings, **d["settings"]}
@@ -102,7 +105,7 @@ async def upload_logo(file: UploadFile = File(...), ctx: TenantContext = Depends
 
 # ------------------------------------------------------------------ subscription
 @router.get("/subscription")
-def get_sub(ctx: TenantContext = Depends(tenant_ctx_owner_locked)):
+def get_sub(ctx: TenantContext = Depends(tenant_ctx_owner_locked, scope="function")):
     if not ctx.can("subscription.view"):
         err(403, "FORBIDDEN")
     s = ctx.db.execute(select(Subscription)).scalar_one()
@@ -125,7 +128,7 @@ class PlanChange(Strict):
 
 
 @router.post("/subscription/change-plan")
-def change_plan(body: PlanChange, ctx: TenantContext = Depends(tenant_ctx_owner_locked)):
+def change_plan(body: PlanChange, ctx: TenantContext = Depends(tenant_ctx_owner_locked, scope="function")):
     """No payment gateway yet: the company REQUESTS a plan; the platform admin approves or rejects it."""
     if not ctx.can("billing.manage"):
         err(403, "FORBIDDEN")
@@ -147,7 +150,7 @@ def change_plan(body: PlanChange, ctx: TenantContext = Depends(tenant_ctx_owner_
 
 
 @router.delete("/subscription/plan-request")
-def cancel_plan_request(ctx: TenantContext = Depends(tenant_ctx_owner_locked)):
+def cancel_plan_request(ctx: TenantContext = Depends(tenant_ctx_owner_locked, scope="function")):
     if not ctx.can("billing.manage"):
         err(403, "FORBIDDEN")
     s = ctx.db.execute(select(Subscription).with_for_update()).scalar_one()

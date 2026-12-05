@@ -28,7 +28,10 @@ DEFAULT_DEPTS = [("العمليات", "Operations", "#2ec4a6"), ("المبيعا
 def default_settings(country: str) -> dict:
     return {"working_days": [0, 1, 2, 3, 4] if country in GULF_WEEK else [1, 2, 3, 4, 5],  # 0=Sunday
             "work_start": "09:00", "work_end": "17:00", "grace_minutes": 10, "allow_web_clock_in": True,
-            "office_visibility": "all", "name_tag": {"lang": "ar", "show_title": True}, "demo": False}
+            "office_visibility": "all", "name_tag": {"lang": "ar", "show_title": True}, "demo": False,
+            # attendance security: approved computers only; unusual network / country -> alert (company can switch to block)
+            "device_mode": "registered", "require_device_approval": True, "max_devices": 2,
+            "network_mode": "flag", "country_mode": "flag", "allowed_countries": [country]}
 
 
 def slugify(name: str) -> str:

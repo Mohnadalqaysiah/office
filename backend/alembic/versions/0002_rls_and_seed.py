@@ -22,7 +22,8 @@ def upgrade() -> None:
     import uuid, json
     from app.models import TENANT_TABLES
     from app.catalog import PERMISSIONS, SYSTEM_ROLES, DEFAULT_PLANS
-    for t in TENANT_TABLES:
+    existing = set(sa.inspect(op.get_bind()).get_table_names())   # later migrations add (and secure) their own tables
+    for t in [t for t in TENANT_TABLES if t in existing]:
         col = "id" if t == "organizations" else "organization_id"
         op.execute(f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE {t} FORCE ROW LEVEL SECURITY")

@@ -26,14 +26,16 @@ export async function refresh(): Promise<boolean> {
   return refreshing
 }
 
-type Opts = { method?: string, body?: any, org?: boolean, raw?: boolean, form?: FormData }
+type Opts = { method?: string, body?: any, org?: boolean, raw?: boolean, form?: FormData, headers?: Record<string, string>, text?: string }
 export async function api<T = any>(path: string, o: Opts = {}, retry = true): Promise<T> {
   const headers: Record<string, string> = {}
   if (access) headers.authorization = `Bearer ${access}`
   if (o.org !== false && orgId) headers['X-Organization-Id'] = orgId
   let body: any
   if (o.form) body = o.form
+  else if (o.text !== undefined) { headers['content-type'] = 'application/json'; body = o.text }
   else if (o.body !== undefined) { headers['content-type'] = 'application/json'; body = JSON.stringify(o.body) }
+  if (o.headers) Object.assign(headers, o.headers)
   const r = await fetch(path, { method: o.method || (body ? 'POST' : 'GET'), headers, body, credentials: 'include' })
   if (r.status === 401 && retry && !path.includes('/auth/')) { if (await refresh()) return api(path, o, false) }
   if (o.raw) { if (!r.ok) throw new ApiError(r.status, 'HTTP_' + r.status, 'Request failed'); return r as any }
@@ -65,7 +67,11 @@ export const ERR_AR: Record<string, string> = {
   EMAIL_EXISTS: 'هذا البريد لديه حساب بالفعل — سجّل الدخول لإضافة شركة أخرى', VALIDATION_ERROR: 'تحقق من الحقول المدخلة', RATE_LIMITED: 'محاولات كثيرة، حاول بعد قليل',
   DESK_TAKEN: 'هذا المكتب مخصص لموظف آخر', ROLE_ABOVE_OWN: 'لا يمكنك منح دور أعلى من دورك أو مساوٍ له', LAST_OWNER: 'لا يمكن تغيير آخر مالك للشركة',
   DOWNGRADE_BLOCKED: 'عدد الموظفين الحالي أكبر من حد الباقة المطلوبة', ALREADY_ON_PLAN: 'أنت مشترك في هذه الباقة بالفعل', NO_PENDING_REQUEST: 'لا يوجد طلب باقة معلّق', SUBSCRIPTION_INACTIVE: 'الاشتراك غير فعّال — اطلب باقة من صفحة الاشتراك', INVALID_APPEARANCE: 'تركيبة الشخصية غير صالحة', DEPARTMENT_LIMIT_REACHED: 'وصلت إلى حد الأقسام في باقتك',
-  WEB_CLOCK_IN_DISABLED: 'شركتك تتطلب تطبيق سطح المكتب لتسجيل الدخول', VERSION_CONFLICT: 'تم التعديل من مكان آخر، أعد التحميل', DESKS_ASSIGNED: 'بعض المكاتب المحذوفة مخصصة لموظفين',
+  WEB_CLOCK_IN_DISABLED: 'شركتك تتطلب تطبيق سطح المكتب لتسجيل الدخول',
+  DEVICE_REQUIRED: 'سجّل حضورك من كمبيوترك المعتمد: فعّل هذا الكمبيوتر أولاً من صفحة "حضوري وعملي"', MOBILE_NOT_ALLOWED: 'لا يمكن تسجيل الحضور من الموبايل. استخدم كمبيوتر العمل',
+  DEVICE_PENDING_APPROVAL: 'هذا الجهاز بانتظار موافقة المدير', DEVICE_REVOKED: 'تم إلغاء اعتماد هذا الجهاز. فعّله من جديد', DEVICE_LIMIT: 'وصلت للحد الأقصى من الأجهزة. احذف جهازاً قديماً أولاً',
+  DEVICE_EMPLOYEE_MISMATCH: 'هذا الجهاز مسجّل لموظف آخر', NETWORK_NOT_APPROVED: 'هذه الشبكة غير معتمدة لك. اطلب من مديرك اعتمادها، أو اتصل من شبكتك المعتادة',
+  COUNTRY_NOT_ALLOWED: 'تسجيل الحضور غير مسموح من هذه الدولة', BAD_SIGNATURE: 'تعذّر التحقق من الجهاز. فعّل هذا الكمبيوتر من جديد', CLOCK_SKEW: 'ساعة جهازك غير مضبوطة. اضبط التاريخ والوقت تلقائياً', VERSION_CONFLICT: 'تم التعديل من مكان آخر، أعد التحميل', DESKS_ASSIGNED: 'بعض المكاتب المحذوفة مخصصة لموظفين',
   FEATURE_NOT_IN_PLAN: 'هذه الميزة غير متاحة في باقتك', OUT_OF_SCOPE: 'مدير القسم يدعو موظفين لقسمه فقط', NOT_FOUND: 'غير موجود',
 }
 export const errText = (e: any) => (e instanceof ApiError ? (ERR_AR[e.code] || e.message) : String(e?.message || e))

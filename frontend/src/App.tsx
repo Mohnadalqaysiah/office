@@ -17,6 +17,7 @@ import Settings from './pages/app/Settings'
 import AuditLog from './pages/app/AuditLog'
 import MyWork from './pages/app/MyWork'
 import Devices from './pages/app/Devices'
+import Security from './pages/app/Security'
 import Onboarding from './pages/app/Onboarding'
 import PlatformApp from './pages/platform/PlatformApp'
 
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="me" element={<MyWork />} />
         <Route path="avatar" element={<Suspense fallback={<Wait />}><Studio /></Suspense>} />
         <Route path="devices" element={<Devices />} />
+        <Route path="security" element={<Security />} />
         <Route path="employees" element={<Employees />} />
         <Route path="departments" element={<Departments />} />
         <Route path="attendance" element={<Attendance />} />

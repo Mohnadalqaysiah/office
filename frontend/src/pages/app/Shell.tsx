@@ -18,6 +18,7 @@ export default function Shell() {
     ['/app/employees', 'الموظفون والدعوات', 'employees.view'],
     ['/app/departments', 'الأقسام', 'departments.manage'],
     ['/app/attendance', 'تقارير الحضور', 'attendance.view'],
+    ['/app/security', 'الأجهزة والأمان', 'devices.manage'],
     ['/app/policies', 'السياسات والدوام', 'monitoring.configure'],
     ['/app/subscription', 'الاشتراك', 'subscription.view'],
     ['/app/settings', 'إعدادات الشركة', 'organization.manage'],

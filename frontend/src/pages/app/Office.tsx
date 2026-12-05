@@ -6,6 +6,7 @@ import { useLive } from '../../live'
 import { useSession } from '../../session'
 import { StatePill, Timeline, dur, fmtTime, initials } from '../../components/ui'
 import { useWebAgent } from '../../webagent'
+import { attend } from '../../device'
 
 const PRESENT = ['CLOCKED_IN', 'WORKING', 'IDLE', 'ON_BREAK', 'IN_MEETING', 'AWAY']
 
@@ -69,7 +70,7 @@ export default function Office() {
   const views = view.current?.views() || []
   const canEdit = s.can('office.manage')
 
-  const doMe = async (a: string, body?: any) => { try { const r = await api(`/api/v1/me/attendance/${a}`, { method: 'POST', body: body || {} }); if (me) { setEmps(x => ({ ...x, [me]: { ...x[me], presence: { ...x[me].presence, state: r.state } } })); view.current?.setPresence(me, r.state) } } catch (e) { flash(errText(e)) } }
+  const doMe = async (a: string, body?: any) => { try { const r = await attend(a, body || {}); if (me) { setEmps(x => ({ ...x, [me]: { ...x[me], presence: { ...x[me].presence, state: r.state } } })); view.current?.setPresence(me, r.state) } } catch (e) { flash(errText(e)) } }
   const saveLayout = async () => {
     try { const r = await api('/api/v1/office/layout', { method: 'PUT', body: { layout: layoutDirty, base_version: scene.floor.version } }); setScene({ ...scene, layout: layoutDirty, floor: { ...scene.floor, version: r.version } }); setLayoutDirty(null); flash('تم حفظ تصميم المكتب') }
     catch (e: any) { flash(errText(e) + (e.details?.desks ? ': ' + e.details.desks.join(', ') : '')) }

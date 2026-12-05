@@ -4,13 +4,15 @@ import uuid
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from ..models import (ActivityEvent, AttendanceSession, BreakSession, Department, EmployeeProfile, Membership,
                       MonitoringPolicy, PresenceState, User)
+from ..attendance_security import (check_heartbeat_network, client_ip, evaluate_clock_in, require_device,
+                                   security, web_device)
 from ..db import platform_session
 from ..presence import PRESENT, apply_event
 from ..security import now
@@ -45,13 +47,20 @@ class ActBody(BaseModel):
     kind: str | None = Field(default=None, pattern="^(short|lunch)$")
 
 
+PRESENCE_ACTIONS = {"clock-in", "heartbeat", "active", "idle"}   # these prove the employee is at an approved computer
+
+
 @router.post("/me/attendance/{action}")
-def me_action(action: str, body: ActBody | None = None, ctx: TenantContext = Depends(require("self.attendance"))):
+def me_action(action: str, request: Request, body: ActBody | None = None, device=Depends(web_device),
+              ctx: TenantContext = Depends(require("self.attendance"))):
     if action not in ACTIONS:
         err(404, "NOT_FOUND")
-    if action == "clock-in" and not ctx.org.settings.get("allow_web_clock_in", True):
+    if action == "clock-in" and not ctx.org.settings.get("allow_web_clock_in", True) and device is None:
         err(403, "WEB_CLOCK_IN_DISABLED", "Your company requires the desktop agent to clock in")
+    if action in PRESENCE_ACTIONS:
+        require_device(ctx.org, device, ctx.membership_id, request)
     me = _me(ctx)
+    dev_id = device.id if device is not None else None
     meta = {"source": "web"}
     if body and body.kind:
         meta["kind"] = body.kind
@@ -59,11 +68,20 @@ def me_action(action: str, body: ActBody | None = None, ctx: TenantContext = Dep
         meta["activity"] = "active"
     if body and body.input_active is not None:
         meta["input_active"] = body.input_active
+    ip = client_ip(request)
     if action == "heartbeat":
+        check_heartbeat_network(ctx.db, ctx.org, me, ip)
         ps = ctx.db.get(PresenceState, me.id)
         if ps and ps.state == "AWAY":   # browser tab came back: reconnect
-            return apply_event(ctx.db, ctx.org, me, "employee.device_reconnected", {"source": "web"}, source="WEB", actor_client=False)
-    return apply_event(ctx.db, ctx.org, me, ACTIONS[action], meta, source="WEB")
+            return apply_event(ctx.db, ctx.org, me, "employee.device_reconnected", {"source": "web"}, source="WEB",
+                               device_id=dev_id, actor_client=False)
+    extra = None
+    if action == "clock-in":
+        ps = ctx.db.get(PresenceState, me.id)
+        if ps and ps.state not in ("OFFLINE", "CLOCKED_OUT"):
+            err(409, "INVALID_TRANSITION", f"employee.clocked_in not allowed from {ps.state}", state=ps.state)
+        extra = evaluate_clock_in(ctx.db, ctx.org, me, ip, dev_id)
+    return apply_event(ctx.db, ctx.org, me, ACTIONS[action], meta, source="WEB", device_id=dev_id, session_extra=extra)
 
 
 def _sessions(ctx, prof_ids, start, end):
@@ -103,7 +121,9 @@ def _dur(a, b):
 
 def _sess_json(s):
     return {"id": str(s.id), "clock_in": s.clock_in.isoformat(), "clock_out": s.clock_out and s.clock_out.isoformat(),
-            "source": s.source, "late": s.late, "seconds": int(_dur(s.clock_in, s.clock_out)), "ended_reason": s.ended_reason}
+            "source": s.source, "late": s.late, "seconds": int(_dur(s.clock_in, s.clock_out)), "ended_reason": s.ended_reason,
+            "device_id": s.device_id and str(s.device_id), "ip": s.ip, "country": s.country, "network": s.network,
+            "network_name": s.network_name, "flags": s.flags or []}
 
 
 def _brk_json(b):
@@ -121,6 +141,7 @@ def today(ctx: TenantContext = Depends(require("self.attendance"))):
     return {"state": ps.state if ps else "OFFLINE", "since": ps.since.isoformat() if ps else None,
             "sessions": [_sess_json(s) for s in sess], "breaks": [_brk_json(b) for b in _breaks(ctx, [me.id], start, end)],
             "timeline": segs, "day_start": start.isoformat(), "allow_web_clock_in": ctx.org.settings.get("allow_web_clock_in", True),
+            "security": security(ctx.org),
             "worked_seconds": int(sum(_dur(max(s.clock_in, start), min(s.clock_out or now(), end)) for s in sess))}
 
 
@@ -186,6 +207,7 @@ def summary(day: date | None = None, department_id: uuid.UUID | None = None,
                       "late": bool(ss and ss[0].late), "sessions": len(ss),
                       "worked_seconds": int(sum(_dur(max(s.clock_in, start), min(s.clock_out or now(), end)) for s in ss)),
                       "break_seconds": int(sum(_dur(b.started_at, b.ended_at) for b in bb)),
+                      "flags": sorted({f for x in ss for f in (x.flags or [])}),
                       "state": ps.state if ps else "OFFLINE", "is_demo": p.is_demo})
     items.sort(key=lambda x: (x["name"] or ""))
     return {"day": start.date().isoformat(), "items": items}
@@ -205,11 +227,12 @@ def export_csv(day_from: date, day_to: date, department_id: uuid.UUID | None = N
     buf = io.StringIO()
     buf.write("﻿")
     w = csv.writer(buf)
-    w.writerow(["employee", "date", "clock_in", "clock_out", "hours", "late", "source"])
+    w.writerow(["employee", "date", "clock_in", "clock_out", "hours", "late", "source", "country", "network", "flags"])
     for s in _sessions(ctx, list(pname), start, end):
         ci, co = s.clock_in.astimezone(tz), s.clock_out.astimezone(tz) if s.clock_out else None
         w.writerow([pname.get(s.employee_profile_id), ci.date().isoformat(), ci.strftime("%H:%M"), co.strftime("%H:%M") if co else "",
-                    round(_dur(s.clock_in, s.clock_out) / 3600, 2), "yes" if s.late else "no", s.source])
+                    round(_dur(s.clock_in, s.clock_out) / 3600, 2), "yes" if s.late else "no", s.source,
+                    s.country or "", s.network_name or s.network or "", " ".join(s.flags or [])])
     audit(ctx, "export.downloaded", "attendance", None, {"from": str(day_from), "to": str(day_to)})
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition": f'attachment; filename="attendance_{day_from}_{day_to}.csv"'})

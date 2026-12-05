@@ -8,12 +8,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
-from . import background
+from . import background, netinfo
 from .config import settings
 from .db import platform_session
 from .models import PlatformStaff, SubscriptionPlan, User
 from .presence import hub
-from .routers import agent, attendance, auth, avatar, office, org, people, platform, ws
+from .routers import agent, attendance, auth, avatar, office, org, people, platform, security, ws
 from .security import hash_password
 
 
@@ -36,6 +36,8 @@ async def lifespan(app: FastAPI):
     hub.loop = asyncio.get_running_loop()
     await asyncio.to_thread(bootstrap_platform_admin)
     task = asyncio.create_task(background.loop()) if settings.run_background else None
+    if settings.run_background:
+        netinfo.start_background_refresh()
     yield
     if task:
         task.cancel()
@@ -65,7 +67,7 @@ async def security_headers(request: Request, call_next):
     return r
 
 
-for r in (auth, people, org, office, attendance, avatar, agent, ws, platform):
+for r in (auth, people, org, office, attendance, security, avatar, agent, ws, platform):
     app.include_router(r.router)
 
 
@@ -100,6 +102,8 @@ def demo_accounts():
 
 
 # ------------------------------------------------------------------ front-end (built SPA) + 3D assets
+import mimetypes  # noqa: E402
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 static = settings.static_dir
 if os.path.isdir(static):
     if os.path.isdir(os.path.join(static, "assets")):
