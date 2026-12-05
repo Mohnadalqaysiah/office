@@ -441,5 +441,22 @@ def gui():
     root.mainloop()
 
 
+def selftest(path):
+    """CI smoke test of the packaged app: window toolkit, crypto, signing, idle-time reading."""
+    import tkinter as tk
+    r = tk.Tk()
+    r.withdraw()
+    tk.Label(r, text="المكتب الافتراضي").pack()
+    r.update()
+    r.destroy()
+    k = SigningKey.generate()
+    k.verify_key.verify(k.sign(b"x"))
+    with open(path, "w") as f:
+        json.dump({"ok": True, "server": DEFAULT_SERVER, "idle": core.idle_seconds(), "protect": core._protect(b"k")[:6]}, f)
+
+
 if __name__ == "__main__":
-    gui()
+    if "--selftest" in sys.argv:
+        selftest(sys.argv[sys.argv.index("--selftest") + 1])
+    else:
+        gui()
