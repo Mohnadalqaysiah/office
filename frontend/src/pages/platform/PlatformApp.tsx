@@ -25,12 +25,14 @@ function useP(path: string, deps: any[] = []) {
 }
 
 function Console({ onLogout }: { onLogout: () => void }) {
-  const [tab, setTab] = useState('orgs')
+  const [tab, setTab] = useState('requests')
+  const m = useP('/metrics', [tab])
+  const n = m.d?.pending_plan_requests || 0
   return (
     <div className="main" style={{ maxWidth: 1200, margin: '0 auto' }}>
       <div className="top"><div><h1>إدارة المنصة</h1><div className="mute">كل الشركات المسجّلة — بيانات تشغيلية وأعداد فقط، دون نشاط الموظفين.</div></div>
-        <div className="row">{[['orgs', 'الشركات'], ['metrics', 'المؤشرات'], ['plans', 'الباقات'], ['audit', 'سجل المنصة']].map(([k, l]) => <button key={k} className={'chip' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}<button className="btn s ghost" onClick={onLogout}>خروج</button></div></div>
-      {tab === 'orgs' && <Orgs />}{tab === 'metrics' && <Metrics />}{tab === 'plans' && <Plans />}{tab === 'audit' && <PAudit />}
+        <div className="row">{[['requests', `طلبات الباقات${n ? ` (${n})` : ''}`], ['orgs', 'الشركات'], ['metrics', 'المؤشرات'], ['plans', 'الباقات'], ['audit', 'سجل المنصة']].map(([k, l]) => <button key={k} className={'chip' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}<button className="btn s ghost" onClick={onLogout}>خروج</button></div></div>
+      {tab === 'requests' && <Requests onChange={m.load} />}{tab === 'orgs' && <Orgs />}{tab === 'metrics' && <Metrics />}{tab === 'plans' && <Plans />}{tab === 'audit' && <PAudit />}
     </div>
   )
 }
@@ -46,7 +48,7 @@ function Orgs() {
       {o.d?.items.map((x: any) => <tr key={x.id}>
         <td><b>{x.name}</b> {x.demo && <span className="demo-badge">تجريبية</span>}<div className="mute small ltr">{x.slug}</div></td>
         <td><span className="pill" style={{ background: x.status === 'ACTIVE' ? 'var(--teal)' : x.status === 'SUSPENDED' ? 'var(--amber)' : '#888' }}>{x.status}</span></td>
-        <td>{x.plan}<div className="mute small">{x.subscription_status}</div></td><td className="num">{x.members}</td><td>{x.country}</td><td className="small">{new Date(x.created_at).toLocaleDateString('en-GB')}</td>
+        <td>{x.plan}<div className="mute small">{x.subscription_status}</div>{x.requested_plan && <span className="pill" style={{ background: 'var(--amber)' }}>طلب: {x.requested_plan}</span>}</td><td className="num">{x.members}</td><td>{x.country}</td><td className="small">{new Date(x.created_at).toLocaleDateString('en-GB')}</td>
         <td className="row" style={{ gap: 4 }}>
           {x.status === 'ACTIVE' && <button className="btn s d" onClick={() => setAct({ kind: 'status', action: 'suspend', org: x })}>تعليق</button>}
           {['SUSPENDED', 'DEACTIVATED'].includes(x.status) && <button className="btn s" onClick={() => setAct({ kind: 'status', action: 'reactivate', org: x })}>إعادة تفعيل</button>}
@@ -60,6 +62,29 @@ function Orgs() {
         <label className="f"><span>السبب (مطلوب، يُسجّل في السجلين)</span><input value={reason} onChange={x => setReason(x.target.value)} /></label></> : <div className="ltr small"><code>{JSON.stringify(act.body)}</code></div>}
       {e && <div className="err">{e}</div>}
       <div className="row"><button className="btn p" disabled={act.kind === 'status' && reason.length < 3} onClick={run}>تأكيد</button><button className="btn" onClick={() => setAct(null)}>إلغاء</button></div></div></div>}
+  </div>
+}
+
+function Requests({ onChange }: { onChange: () => void }) {
+  const o = useP('/organizations')
+  const [act, setAct] = useState<any>(null), [note, setNote] = useState(''), [e, setE] = useState('')
+  const items = (o.d?.items || []).filter((x: any) => x.requested_plan)
+  const run = async () => { setE(''); try { await platform.call(`/organizations/${act.org.id}/plan-request/${act.decision}`, { body: { note: note || undefined } }); setAct(null); setNote(''); o.load(); onChange() } catch (x) { setE(errText(x)) } }
+  return <div style={{ display: 'grid', gap: 12 }}>
+    <div className="mute">لا توجد بوابة دفع بعد: الشركة تطلب الباقة، تتواصل معها لترتيب الدفع، ثم توافق هنا فتتفعّل الباقة فوراً. الرفض يُبقي الشركة على وضعها الحالي.</div>
+    {o.e && <div className="err">{o.e}</div>}
+    {o.d && !items.length && <div className="card mute">لا توجد طلبات معلّقة.</div>}
+    {items.map((x: any) => <div className="card" key={x.id} style={{ display: 'grid', gap: 6 }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}><b>{x.name}</b><span className="mute small">{new Date(x.requested_at).toLocaleString('en-GB')}</span></div>
+      <div>الباقة الحالية: <b>{x.plan}</b> ({x.subscription_status}) ← المطلوبة: <b>{x.requested_plan}</b> · الأعضاء: <b className="num">{x.members}</b> · {x.country}</div>
+      {x.request_note && <div className="mute">ملاحظة الشركة: {x.request_note}</div>}
+      <div className="row"><button className="btn s p" onClick={() => setAct({ org: x, decision: 'approve' })}>موافقة وتفعيل</button><button className="btn s d" onClick={() => setAct({ org: x, decision: 'reject' })}>رفض</button></div>
+    </div>)}
+    {act && <div className="overlay"><div className="modal" style={{ display: 'grid', gap: 10 }}>
+      <h2>{act.decision === 'approve' ? `تفعيل باقة ${act.org.requested_plan}` : 'رفض الطلب'} — {act.org.name}</h2>
+      <label className="f"><span>ملاحظة (اختياري، تُسجّل في السجل): مثلاً مرجع التحويل البنكي</span><input value={note} maxLength={300} onChange={x => setNote(x.target.value)} /></label>
+      {e && <div className="err">{e}</div>}
+      <div className="row"><button className="btn p" onClick={run}>تأكيد</button><button className="btn" onClick={() => setAct(null)}>إلغاء</button></div></div></div>}
   </div>
 }
 

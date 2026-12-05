@@ -359,6 +359,10 @@ class Subscription(Base):
     cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, default=False)
     overrides: Mapped[dict] = mapped_column(JSONB, default=dict)
     payment_status: Mapped[str] = mapped_column(String(16), default="NONE")
+    # plan change requested by the company, waiting for platform approval (no payment gateway yet)
+    requested_plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("subscription_plans.id"), nullable=True)
+    requested_at: Mapped[datetime | None] = ts()
+    request_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
     updated_at: Mapped[datetime] = ts(default_now=True)
 
 

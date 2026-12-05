@@ -64,7 +64,7 @@ export const ERR_AR: Record<string, string> = {
   INVALID_TRANSITION: 'لا يمكن تنفيذ هذا الإجراء في حالتك الحالية', FORBIDDEN: 'ليست لديك صلاحية لهذا الإجراء', ORG_LOCKED: 'مساحة عمل الشركة معلّقة حالياً',
   EMAIL_EXISTS: 'هذا البريد لديه حساب بالفعل — سجّل الدخول لإضافة شركة أخرى', VALIDATION_ERROR: 'تحقق من الحقول المدخلة', RATE_LIMITED: 'محاولات كثيرة، حاول بعد قليل',
   DESK_TAKEN: 'هذا المكتب مخصص لموظف آخر', ROLE_ABOVE_OWN: 'لا يمكنك منح دور أعلى من دورك أو مساوٍ له', LAST_OWNER: 'لا يمكن تغيير آخر مالك للشركة',
-  DOWNGRADE_BLOCKED: 'عدد الموظفين الحالي أكبر من حد الباقة المطلوبة', INVALID_APPEARANCE: 'تركيبة الشخصية غير صالحة', DEPARTMENT_LIMIT_REACHED: 'وصلت إلى حد الأقسام في باقتك',
+  DOWNGRADE_BLOCKED: 'عدد الموظفين الحالي أكبر من حد الباقة المطلوبة', ALREADY_ON_PLAN: 'أنت مشترك في هذه الباقة بالفعل', NO_PENDING_REQUEST: 'لا يوجد طلب باقة معلّق', SUBSCRIPTION_INACTIVE: 'الاشتراك غير فعّال — اطلب باقة من صفحة الاشتراك', INVALID_APPEARANCE: 'تركيبة الشخصية غير صالحة', DEPARTMENT_LIMIT_REACHED: 'وصلت إلى حد الأقسام في باقتك',
   WEB_CLOCK_IN_DISABLED: 'شركتك تتطلب تطبيق سطح المكتب لتسجيل الدخول', VERSION_CONFLICT: 'تم التعديل من مكان آخر، أعد التحميل', DESKS_ASSIGNED: 'بعض المكاتب المحذوفة مخصصة لموظفين',
   FEATURE_NOT_IN_PLAN: 'هذه الميزة غير متاحة في باقتك', OUT_OF_SCOPE: 'مدير القسم يدعو موظفين لقسمه فقط', NOT_FOUND: 'غير موجود',
 }

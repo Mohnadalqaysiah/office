@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from ..db import platform_session
 from ..models import (AuditLog, Device, EmployeeProfile, Membership, Organization, PlatformAuditLog, PlatformStaff,
-                      Subscription, SubscriptionPlan, User, UserSession, PresenceState)
+                      Subscription, SubscriptionEvent, SubscriptionPlan, User, UserSession, PresenceState)
 from ..presence import hub
 from ..ratelimit import limit
 from ..security import decode_access_token, now, verify_password
@@ -71,10 +71,12 @@ def metrics(st: Staff = Depends(staff)):
         online = db.scalar(select(func.count()).select_from(PresenceState).where(PresenceState.state.notin_(["OFFLINE", "CLOCKED_OUT"])))
         devices = db.scalar(select(func.count()).select_from(Device).where(Device.last_seen_at > now() - timedelta(days=1)))
         dau = db.scalar(select(func.count()).select_from(User).where(User.last_login_at > now() - timedelta(days=1)))
+        pending = db.scalar(select(func.count()).select_from(Subscription).where(Subscription.requested_plan_id.isnot(None)))
         plog(db, st, "platform.metrics.viewed")
         return {"organizations_by_status": dict(orgs), "subscriptions_by_plan": dict(plans), "total_employees": seats,
                 "online_now": online, "active_devices_24h": devices, "daily_active_users": dau,
                 "registered_organizations": sum(c for _, c in orgs), "active_organizations": dict(orgs).get("ACTIVE", 0),
+                "pending_plan_requests": pending,
                 "websocket_connections": sum(len(v) for v in hub.sockets.values())}
 
 
@@ -85,6 +87,7 @@ def orgs(q: str = "", st: Staff = Depends(staff)):
                                   .group_by(Membership.organization_id)).all())
         subs = {s.organization_id: (s, p) for s, p in db.execute(select(Subscription, SubscriptionPlan)
                                                                   .join(SubscriptionPlan, SubscriptionPlan.id == Subscription.plan_id)).all()}
+        plan_keys = dict(db.execute(select(SubscriptionPlan.id, SubscriptionPlan.key)).all())
         qq = select(Organization).order_by(Organization.created_at.desc())
         if q:
             qq = qq.where(Organization.name.ilike(f"%{q}%") | Organization.slug.ilike(f"%{q}%"))
@@ -95,6 +98,9 @@ def orgs(q: str = "", st: Staff = Depends(staff)):
                         "status": o.status, "created_at": o.created_at.isoformat(), "members": members.get(o.id, 0),
                         "plan": p.key if p else None, "subscription_status": s.status if s else None,
                         "trial_ends_at": s.trial_ends_at.isoformat() if s and s.trial_ends_at else None,
+                        "requested_plan": plan_keys.get(s.requested_plan_id) if s and s.requested_plan_id else None,
+                        "requested_at": s.requested_at.isoformat() if s and s.requested_at else None,
+                        "request_note": s.request_note if s else None,
                         "demo": bool((o.settings or {}).get("demo"))})
         plog(db, st, "platform.organizations.listed")
         return {"items": out}
@@ -146,6 +152,8 @@ def patch_sub(org_id: uuid.UUID, body: SubPatch, st: Staff = Depends(staff)):
             s.plan_id = p.id
         if body.extend_trial_days:
             s.trial_ends_at = max(s.trial_ends_at or now(), now()) + timedelta(days=body.extend_trial_days)
+            if s.status == "EXPIRED":
+                s.status = "TRIALING"
         if body.status:
             s.status = body.status
         if body.overrides is not None:
@@ -153,6 +161,33 @@ def patch_sub(org_id: uuid.UUID, body: SubPatch, st: Staff = Depends(staff)):
         s.updated_at = now()
         db.add(AuditLog(organization_id=org_id, actor_kind="PLATFORM", action="subscription.changed", data=d))
         plog(db, st, "subscription.changed", org_id, d)
+    return {"ok": True}
+
+
+class DecisionBody(BaseModel):
+    model_config = {"extra": "forbid"}
+    note: str | None = Field(default=None, max_length=300)
+
+
+@router.post("/organizations/{org_id}/plan-request/{decision}")
+def decide_plan_request(org_id: uuid.UUID, decision: str, body: DecisionBody, st: Staff = Depends(staff)):
+    """Manual approval while there is no payment gateway: approve activates the requested plan."""
+    if decision not in ("approve", "reject"):
+        err(404, "NOT_FOUND")
+    with platform_session() as db:
+        s = db.execute(select(Subscription).where(Subscription.organization_id == org_id).with_for_update()).scalar_one_or_none() \
+            or err(404, "NOT_FOUND")
+        if not s.requested_plan_id:
+            err(409, "NO_PENDING_REQUEST")
+        plan = db.get(SubscriptionPlan, s.requested_plan_id)
+        d = {"plan": plan.key, "note": body.note}
+        if decision == "approve":
+            d["from"] = db.get(SubscriptionPlan, s.plan_id).key
+            s.plan_id, s.status, s.payment_status = plan.id, "ACTIVE", "MANUAL"
+        s.requested_plan_id, s.requested_at, s.request_note, s.updated_at = None, None, None, now()
+        db.add(SubscriptionEvent(organization_id=org_id, type=f"plan_request_{decision}d", data=d))
+        db.add(AuditLog(organization_id=org_id, actor_kind="PLATFORM", action=f"subscription.plan_request_{decision}d", data=d))
+        plog(db, st, f"subscription.plan_request_{decision}d", org_id, d)
     return {"ok": True}
 
 

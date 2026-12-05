@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from .config import settings
 from .db import platform_session, tenant_session
-from .models import EmployeeProfile, Organization, PresenceState
+from .models import AuditLog, EmployeeProfile, Organization, PresenceState, Subscription, SubscriptionEvent
 from .presence import apply_event
 from .security import now
 
@@ -42,6 +42,15 @@ def sweep_once():
         with tenant_session(org_id) as db:
             apply_event(db, db.get(Organization, org_id), db.get(EmployeeProfile, pid), "employee.clocked_out",
                         {"reason": "auto_timeout"}, source="SERVER", actor_client=False)
+
+
+def expire_trials_once():
+    """Free trial ended and the platform admin has not activated a plan -> EXPIRED (no new seats; data kept)."""
+    with platform_session() as db:
+        for s in db.execute(select(Subscription).where(Subscription.status == "TRIALING", Subscription.trial_ends_at < now())).scalars():
+            s.status, s.updated_at = "EXPIRED", now()
+            db.add(SubscriptionEvent(organization_id=s.organization_id, type="trial_expired", data={}))
+            db.add(AuditLog(organization_id=s.organization_id, actor_kind="SYSTEM", action="subscription.trial_expired", data={}))
 
 
 # ------------------------------------------------------------------ demo simulator
@@ -133,6 +142,8 @@ async def loop():
             await asyncio.to_thread(simulate_once)
             if n % 5 == 0:
                 await asyncio.to_thread(sweep_once)
+            if n % 300 == 0:
+                await asyncio.to_thread(expire_trials_once)
         except Exception:
             log.exception("background loop error")
         n += 1

@@ -108,7 +108,11 @@ def get_sub(ctx: TenantContext = Depends(tenant_ctx_owner_locked)):
     s = ctx.db.execute(select(Subscription)).scalar_one()
     plan = ctx.db.get(SubscriptionPlan, s.plan_id)
     plans = ctx.db.execute(select(SubscriptionPlan).where(SubscriptionPlan.is_active.is_(True)).order_by(SubscriptionPlan.sort)).scalars()
+    req = ctx.db.get(SubscriptionPlan, s.requested_plan_id) if s.requested_plan_id else None
     return {"status": s.status, "plan": plan.key, "plan_name": plan.name_ar, "trial_ends_at": s.trial_ends_at and s.trial_ends_at.isoformat(),
+            "payment_status": s.payment_status,
+            "requested_plan": req.key if req else None, "requested_plan_name": req.name_ar if req else None,
+            "requested_at": s.requested_at and s.requested_at.isoformat(), "request_note": s.request_note,
             "cancel_at_period_end": s.cancel_at_period_end, "entitlements": entitlements(ctx.db, ctx.org_id),
             "seats": seats_used(ctx.db, ctx.org_id),
             "plans": [{"key": p.key, "name_ar": p.name_ar, "name_en": p.name_en, "price_monthly": p.price_monthly,
@@ -117,26 +121,42 @@ def get_sub(ctx: TenantContext = Depends(tenant_ctx_owner_locked)):
 
 class PlanChange(Strict):
     plan_key: str
+    note: str | None = Field(default=None, max_length=300)
 
 
 @router.post("/subscription/change-plan")
 def change_plan(body: PlanChange, ctx: TenantContext = Depends(tenant_ctx_owner_locked)):
+    """No payment gateway yet: the company REQUESTS a plan; the platform admin approves or rejects it."""
     if not ctx.can("billing.manage"):
         err(403, "FORBIDDEN")
     s = ctx.db.execute(select(Subscription).with_for_update()).scalar_one()
-    plan = ctx.db.execute(select(SubscriptionPlan).where(SubscriptionPlan.key == body.plan_key, SubscriptionPlan.is_active.is_(True))).scalar_one_or_none()
+    plan = ctx.db.execute(select(SubscriptionPlan).where(SubscriptionPlan.key == body.plan_key, SubscriptionPlan.is_active.is_(True),
+                                                         SubscriptionPlan.is_public.is_(True))).scalar_one_or_none()
     if not plan or plan.key == "FREE_TRIAL":
         err(404, "NOT_FOUND")
+    if plan.id == s.plan_id and s.status == "ACTIVE":
+        err(409, "ALREADY_ON_PLAN")
     lim = plan.entitlements.get("max_employees", 0)
     used = seats_used(ctx.db, ctx.org_id)
     if lim != -1 and used["active"] + used["pending"] > lim:
         err(409, "DOWNGRADE_BLOCKED", f"You use {used['active']} seats; {plan.name_en} allows {lim}", used=used, limit=lim)
-    old = ctx.db.get(SubscriptionPlan, s.plan_id).key
-    # payment gateway is a later phase: plan becomes ACTIVE with payment_status PENDING_SETUP
-    s.plan_id, s.status, s.payment_status, s.updated_at = plan.id, "ACTIVE", "PENDING_SETUP", now()
-    ctx.db.add(SubscriptionEvent(organization_id=ctx.org_id, type="plan_changed", data={"from": old, "to": plan.key}))
-    audit(ctx, "subscription.changed", "subscription", s.id, {"from": old, "to": plan.key})
-    return {"ok": True, "plan": plan.key}
+    s.requested_plan_id, s.requested_at, s.request_note, s.updated_at = plan.id, now(), body.note, now()
+    ctx.db.add(SubscriptionEvent(organization_id=ctx.org_id, type="plan_requested", data={"plan": plan.key}))
+    audit(ctx, "subscription.plan_requested", "subscription", s.id, {"plan": plan.key})
+    return {"ok": True, "requested_plan": plan.key}
+
+
+@router.delete("/subscription/plan-request")
+def cancel_plan_request(ctx: TenantContext = Depends(tenant_ctx_owner_locked)):
+    if not ctx.can("billing.manage"):
+        err(403, "FORBIDDEN")
+    s = ctx.db.execute(select(Subscription).with_for_update()).scalar_one()
+    if not s.requested_plan_id:
+        err(404, "NOT_FOUND")
+    s.requested_plan_id, s.requested_at, s.request_note, s.updated_at = None, None, None, now()
+    ctx.db.add(SubscriptionEvent(organization_id=ctx.org_id, type="plan_request_canceled", data={}))
+    audit(ctx, "subscription.plan_request_canceled", "subscription", s.id, {})
+    return {"ok": True}
 
 
 # ------------------------------------------------------------------ monitoring policy
