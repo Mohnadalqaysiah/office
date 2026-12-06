@@ -98,10 +98,10 @@ export default function Studio() {
         </div>}
       </div>
       <style>{`.avatar-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
-.avatar-card{display:grid;gap:4px;padding:4px;border-radius:12px;border:1px solid var(--line);background:#1a2027;color:inherit;cursor:pointer;text-align:center;font:inherit}
+.avatar-card{display:grid;gap:4px;padding:4px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:inherit;cursor:pointer;text-align:center;font:inherit}
 .avatar-card img{width:100%;aspect-ratio:240/330;object-fit:cover;border-radius:9px;display:block}
 .avatar-card span{font-size:12px;line-height:1.3;padding:0 2px 4px}
-.avatar-card.on{border:2px solid var(--teal);background:rgba(46,196,166,.1)}
+.avatar-card.on{border:2px solid var(--red);background:rgba(255,59,59,.07)}
 .avatar-card:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:900px){.studio-grid{grid-template-columns:minmax(0,1fr)!important}.studio-grid>.card:first-child{min-height:52vh!important}}`}</style>
     </div>

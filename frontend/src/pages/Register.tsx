@@ -18,7 +18,7 @@ export default function Register() {
     catch (x) { setE(errText(x)) } finally { setBusy(false) }
   }
   return (
-    <div className="pub"><form className="card" style={{ width: 'min(680px,100%)' }} onSubmit={submit}>
+    <div className="pub"><Link to="/" aria-label="إنجاز: الرئيسية" style={{ marginBottom: 18 }}><img src="/brand/injaz-logo.svg" alt="إنجاز Injaz" style={{ height: 48, display: "block" }} /></Link><form className="card" style={{ width: 'min(680px,100%)' }} onSubmit={submit}>
       <h1>سجّل شركتك</h1><p className="mute">ننشئ لك مساحة عمل مستقلة ومكتباً افتراضياً جاهزاً مع تجربة مجانية 14 يوماً.</p>
       <h3 style={{ marginTop: 14 }}>بيانات الشركة</h3>
       <div className="grid2">

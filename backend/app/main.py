@@ -13,7 +13,7 @@ from .config import settings
 from .db import platform_session
 from .models import PlatformStaff, SubscriptionPlan, User
 from .presence import hub
-from .routers import agent, attendance, auth, avatar, comm, office, org, people, platform, security, ws
+from .routers import agent, attendance, auth, avatar, comm, office, org, people, platform, public, security, ws
 from .security import hash_password
 
 
@@ -43,7 +43,7 @@ async def lifespan(app: FastAPI):
         task.cancel()
 
 
-app = FastAPI(title="Virtual Company API", version="0.1.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/v1/openapi.json")
+app = FastAPI(title="Injaz API", version="0.1.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/v1/openapi.json")
 
 
 @app.exception_handler(HTTPException)
@@ -67,7 +67,7 @@ async def security_headers(request: Request, call_next):
     return r
 
 
-for r in (auth, people, org, office, attendance, security, comm, avatar, agent, ws, platform):
+for r in (auth, people, org, office, attendance, security, comm, avatar, agent, ws, platform, public):
     app.include_router(r.router)
 
 

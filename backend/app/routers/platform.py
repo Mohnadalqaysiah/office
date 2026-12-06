@@ -191,6 +191,37 @@ def decide_plan_request(org_id: uuid.UUID, decision: str, body: DecisionBody, st
     return {"ok": True}
 
 
+@router.get("/contact-messages")
+def contact_messages(status: str | None = None, st: Staff = Depends(staff)):
+    from ..models import ContactMessage
+    with platform_session() as db:
+        q = select(ContactMessage).order_by(ContactMessage.created_at.desc()).limit(300)
+        if status:
+            q = q.where(ContactMessage.status == status)
+        items = [{"id": str(m.id), "name": m.name, "email": m.email, "phone": m.phone, "company": m.company, "topic": m.topic,
+                  "message": m.message, "status": m.status, "created_at": m.created_at.isoformat()} for m in db.execute(q).scalars()]
+        new = db.scalar(select(func.count()).select_from(ContactMessage).where(ContactMessage.status == "NEW"))
+        plog(db, st, "platform.contact.viewed")
+    return {"items": items, "new": new}
+
+
+class ContactStatus(BaseModel):
+    model_config = {"extra": "forbid"}
+    status: str
+
+
+@router.patch("/contact-messages/{mid}")
+def contact_status(mid: uuid.UUID, body: ContactStatus, st: Staff = Depends(staff)):
+    from ..models import ContactMessage
+    if body.status not in ("NEW", "READ", "ARCHIVED"):
+        err(422, "INVALID_STATUS")
+    with platform_session() as db:
+        m = db.get(ContactMessage, mid) or err(404, "NOT_FOUND")
+        m.status = body.status
+        plog(db, st, "platform.contact.status", None, {"id": str(mid), "status": body.status})
+    return {"ok": True}
+
+
 @router.get("/plans")
 def plans(st: Staff = Depends(staff)):
     with platform_session() as db:

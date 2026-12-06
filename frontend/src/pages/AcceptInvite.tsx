@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { api, errText } from '../api'
 import { useSession } from '../session'
 
@@ -18,7 +18,7 @@ export default function AcceptInvite() {
     } catch (x) { setE(errText(x)) } finally { setBusy(false) }
   }
   return (
-    <div className="pub"><form className="card authcard" onSubmit={accept}>
+    <div className="pub"><Link to="/" aria-label="إنجاز: الرئيسية" style={{ marginBottom: 18 }}><img src="/brand/injaz-logo.svg" alt="إنجاز Injaz" style={{ height: 48, display: "block" }} /></Link><form className="card authcard" onSubmit={accept}>
       {!info && !e && <div className="mute">جارٍ التحقق من الدعوة…</div>}
       {e && !info && <><h1>الدعوة غير صالحة</h1><div className="err">{e}</div></>}
       {info && <>

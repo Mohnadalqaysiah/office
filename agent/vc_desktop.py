@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Virtual Office — attendance app for Windows and macOS (simple window, no command line).
+"""Injaz (إنجاز) — attendance app for Windows and macOS (simple window, no command line).
 
 First run: paste the 8-character link code from the website ("My devices") and press Link.
 Then: Start work / Break / Meeting / Clock out. It starts with the computer (can be turned off).
@@ -23,7 +23,7 @@ from nacl.signing import SigningKey
 
 import vc_agent as core
 
-APP = "VirtualOffice"
+APP = "Injaz"
 VERSION = "0.2.0"
 DEFAULT_SERVER = "https://office.moshdev.com"
 try:  # written by the build workflow (repository variable VC_SERVER_URL)
@@ -231,7 +231,7 @@ def autostart(enable: bool):
                     pass
             return True
         if sys.platform == "darwin":
-            p = os.path.expanduser("~/Library/LaunchAgents/com.virtualoffice.attendance.plist")
+            p = os.path.expanduser("~/Library/LaunchAgents/com.injaz.attendance.plist")
             if enable:
                 exe = sys.executable if getattr(sys, "frozen", False) else sys.executable
                 args = [exe] if getattr(sys, "frozen", False) else [exe, os.path.abspath(__file__)]
@@ -240,7 +240,7 @@ def autostart(enable: bool):
                 with open(p, "w") as f:
                     f.write('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
                             '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>'
-                            f'<key>Label</key><string>com.virtualoffice.attendance</string><key>ProgramArguments</key><array>{items}</array>'
+                            f'<key>Label</key><string>com.injaz.attendance</string><key>ProgramArguments</key><array>{items}</array>'
                             '<key>RunAtLoad</key><true/></dict></plist>\n')
             elif os.path.exists(p):
                 os.remove(p)
@@ -258,7 +258,7 @@ def autostart_enabled() -> bool:
             winreg.QueryValueEx(k, APP)
             return True
         if sys.platform == "darwin":
-            return os.path.exists(os.path.expanduser("~/Library/LaunchAgents/com.virtualoffice.attendance.plist"))
+            return os.path.exists(os.path.expanduser("~/Library/LaunchAgents/com.injaz.attendance.plist"))
     except Exception:
         return False
     return False
@@ -277,10 +277,12 @@ def gui():
 
     ag = Agent()
     root = tk.Tk()
-    root.title("المكتب الافتراضي · الحضور")
+    root.title("إنجاز · الحضور")
     root.geometry("380x470")
     root.resizable(False, False)
-    BG, FG, MUTED, TEAL, AMBER, RED = "#0f1419", "#e6ecf0", "#8a96a3", "#2ec4a6", "#f0b23c", "#e05d5d"
+    # Injaz brand: navy window, vanilla text, red primary action
+    BG, FG, MUTED, TEAL, AMBER, RED = "#1E2445", "#F3EEE6", "#A9ADC4", "#2EC4A6", "#F0B23C", "#FF3B3B"
+    PRIMARY, FIELD, SOFT = "#FF3B3B", "#2A3158", "#2A3158"
     root.configure(bg=BG)
     F = ("Segoe UI", 11) if os.name == "nt" else ("Helvetica", 13)
     FB = (F[0], F[1] + 4, "bold")
@@ -297,7 +299,7 @@ def gui():
         w.pack(fill="x", pady=4)
         return w
 
-    def button(text, cmd, color=TEAL, fg="#0f1419"):
+    def button(text, cmd, color=PRIMARY, fg="#ffffff"):
         w = tk.Button(frame, text=text, command=cmd, bg=color, fg=fg, activebackground=color, font=(F[0], F[1] + 1, "bold"),
                       relief="flat", bd=0, padx=10, pady=9, cursor="hand2", highlightthickness=0)
         w.pack(fill="x", pady=5)
@@ -324,11 +326,11 @@ def gui():
         label("ربط هذا الكمبيوتر", font=FB)
         label("١. افتح الموقع ثم صفحة \"أجهزتي وتطبيق الحضور\" واضغط \"إنشاء رمز ربط\".\n٢. انسخ الرمز هنا واضغط ربط.", MUTED)
         label("رمز الربط")
-        code = tk.Entry(frame, font=(F[0], F[1] + 6), justify="center", bg="#1a2027", fg=FG, insertbackground=FG, relief="flat")
+        code = tk.Entry(frame, font=(F[0], F[1] + 6), justify="center", bg=FIELD, fg=FG, insertbackground=FG, relief="flat")
         code.pack(fill="x", ipady=8, pady=4)
         code.focus_set()
         adv = tk.Frame(frame, bg=BG)
-        srv = tk.Entry(adv, font=F, justify="left", bg="#1a2027", fg=FG, insertbackground=FG, relief="flat")
+        srv = tk.Entry(adv, font=F, justify="left", bg=FIELD, fg=FG, insertbackground=FG, relief="flat")
         srv.insert(0, DEFAULT_SERVER)
         out = label(msg or "", RED if msg else MUTED)
 
@@ -365,12 +367,12 @@ def gui():
                     st.config(text=e.arabic)
                     root.after(20000, poll)
             run_bg(ag.check, done)
-        button("تحقق الآن", poll, "#1f2833", FG)
+        button("تحقق الآن", poll, SOFT, FG)
         root.after(1000, poll)
 
     def screen_home(msg=None):
         clear()
-        label(ag.org or "المكتب الافتراضي", font=FB)
+        label(ag.org or "إنجاز", font=FB)
         stl = tk.Label(frame, text="", bg=BG, fg=TEAL, font=(F[0], F[1] + 8, "bold"))
         stl.pack(pady=(8, 0))
         tml = label("", MUTED)
@@ -384,9 +386,9 @@ def gui():
         if not working:
             button("بدء العمل (تسجيل الحضور)", lambda: act(ag.start_work))
         else:
-            button("إنهاء الاستراحة" if ag.state == "ON_BREAK" else "استراحة", lambda: act(ag.toggle_break), "#1f2833", FG)
-            button("إنهاء الاجتماع" if ag.state == "IN_MEETING" else "اجتماع", lambda: act(ag.toggle_meeting), "#1f2833", FG)
-            button("تسجيل الانصراف", lambda: act(ag.clock_out), RED, "#ffffff")
+            button("إنهاء الاستراحة" if ag.state == "ON_BREAK" else "استراحة", lambda: act(ag.toggle_break), SOFT, FG)
+            button("إنهاء الاجتماع" if ag.state == "IN_MEETING" else "اجتماع", lambda: act(ag.toggle_meeting), SOFT, FG)
+            button("تسجيل الانصراف", lambda: act(ag.clock_out), "#C42424", "#ffffff")
         var = tk.BooleanVar(value=autostart_enabled())
         tk.Checkbutton(frame, text="يعمل تلقائياً مع تشغيل الكمبيوتر", variable=var, command=lambda: autostart(var.get()),
                        bg=BG, fg=MUTED, selectcolor=BG, activebackground=BG, activeforeground=FG, font=(F[0], F[1] - 1), anchor="e").pack(fill="x", pady=(12, 0))
@@ -411,7 +413,7 @@ def gui():
 
     def on_close():
         if ag.linked and ag.state not in ("OFFLINE", "CLOCKED_OUT"):
-            if messagebox.askyesno("المكتب الافتراضي", "هل تريد تسجيل الانصراف؟\n\nاختر \"لا\" لإبقاء التطبيق يعمل في الخلفية."):
+            if messagebox.askyesno("إنجاز", "هل تريد تسجيل الانصراف؟\n\nاختر \"لا\" لإبقاء التطبيق يعمل في الخلفية."):
                 try:
                     ag.clock_out()
                 except Exception:
@@ -446,7 +448,7 @@ def selftest(path):
     import tkinter as tk
     r = tk.Tk()
     r.withdraw()
-    tk.Label(r, text="المكتب الافتراضي").pack()
+    tk.Label(r, text="إنجاز").pack()
     r.update()
     r.destroy()
     k = SigningKey.generate()

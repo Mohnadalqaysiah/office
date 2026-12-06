@@ -10,7 +10,7 @@ export default function PlatformApp() {
 
 function PLogin({ onDone }: { onDone: (t: string) => void }) {
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [e, setE] = useState('')
-  return <div className="pub"><form className="card authcard" onSubmit={async ev => { ev.preventDefault(); setE(''); try { onDone((await platform.call('/auth/login', { body: { email, password: pw } })).access_token) } catch (x) { setE(errText(x)) } }}>
+  return <div className="pub"><Link to="/" aria-label="إنجاز: الرئيسية" style={{ marginBottom: 18 }}><img src="/brand/injaz-logo.svg" alt="إنجاز Injaz" style={{ height: 48, display: "block" }} /></Link><form className="card authcard" onSubmit={async ev => { ev.preventDefault(); setE(''); try { onDone((await platform.call('/auth/login', { body: { email, password: pw } })).access_token) } catch (x) { setE(errText(x)) } }}>
     <h1>إدارة المنصة</h1><p className="mute">بوابة منفصلة لمالك المنصة (Super Admin). كل العمليات تُسجَّل في سجل تدقيق المنصة.</p>
     <div style={{ display: 'grid', gap: 10 }}><label className="f"><span>البريد</span><input className="ltr" type="email" value={email} onChange={x => setEmail(x.target.value)} required /></label>
       <label className="f"><span>كلمة المرور</span><input type="password" value={pw} onChange={x => setPw(x.target.value)} required /></label>
@@ -31,8 +31,8 @@ function Console({ onLogout }: { onLogout: () => void }) {
   return (
     <div className="main" style={{ maxWidth: 1200, margin: '0 auto' }}>
       <div className="top"><div><h1>إدارة المنصة</h1><div className="mute">كل الشركات المسجّلة — بيانات تشغيلية وأعداد فقط، دون نشاط الموظفين.</div></div>
-        <div className="row">{[['requests', `طلبات الباقات${n ? ` (${n})` : ''}`], ['orgs', 'الشركات'], ['metrics', 'المؤشرات'], ['plans', 'الباقات'], ['audit', 'سجل المنصة']].map(([k, l]) => <button key={k} className={'chip' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}<button className="btn s ghost" onClick={onLogout}>خروج</button></div></div>
-      {tab === 'requests' && <Requests onChange={m.load} />}{tab === 'orgs' && <Orgs />}{tab === 'metrics' && <Metrics />}{tab === 'plans' && <Plans />}{tab === 'audit' && <PAudit />}
+        <div className="row">{[['requests', `طلبات الباقات${n ? ` (${n})` : ''}`], ['orgs', 'الشركات'], ['metrics', 'المؤشرات'], ['plans', 'الباقات'], ['contact', 'رسائل التواصل'], ['audit', 'سجل المنصة']].map(([k, l]) => <button key={k} className={'chip' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}<button className="btn s ghost" onClick={onLogout}>خروج</button></div></div>
+      {tab === 'requests' && <Requests onChange={m.load} />}{tab === 'orgs' && <Orgs />}{tab === 'metrics' && <Metrics />}{tab === 'plans' && <Plans />}{tab === 'audit' && <PAudit />}{tab === 'contact' && <ContactMsgs />}
     </div>
   )
 }
@@ -116,7 +116,7 @@ function Plans() {
         <div className="row"><button className="btn s p" onClick={async () => { setE(''); try { await platform.call(`/plans/${x.key}`, { method: 'PATCH', body: { price_monthly: edit.price_monthly, entitlements: JSON.parse(edit.ent), is_public: edit.is_public } }); setEdit(null); p.load() } catch (er) { setE(errText(er)) } }}>حفظ</button><button className="btn s" onClick={() => setEdit(null)}>إلغاء</button></div>
       </> : <>
         <div><b>{x.price_monthly != null ? `${x.price_monthly} ${x.currency}` : '—'}</b> <span className="mute small">{x.unit}</span></div>
-        <pre className="ltr small" style={{ background: '#0f1419', padding: 8, borderRadius: 8, overflow: 'auto', margin: 0 }}>{JSON.stringify(x.entitlements, null, 1)}</pre>
+        <pre className="ltr small" style={{ background: 'var(--panel2)', padding: 8, borderRadius: 8, overflow: 'auto', margin: 0 }}>{JSON.stringify(x.entitlements, null, 1)}</pre>
         <button className="btn s" onClick={() => setEdit({ ...x, ent: JSON.stringify(x.entitlements, null, 1) })}>تعديل</button></>}
     </div>)}</div>
   </div>
@@ -126,4 +126,28 @@ function PAudit() {
   const a = useP('/audit-logs')
   return <div className="card scroll" style={{ padding: 0 }}><table><thead><tr><th>الوقت</th><th>الإجراء</th><th>الشركة</th><th>البيانات</th></tr></thead><tbody>
     {a.d?.items.map((x: any) => <tr key={x.id}><td className="small ltr">{new Date(x.created_at).toLocaleString('en-GB')}</td><td className="ltr"><code>{x.action}</code></td><td className="small ltr">{x.organization_id?.slice(0, 8) || '—'}</td><td className="small ltr">{JSON.stringify(x.data).slice(0, 160)}</td></tr>)}</tbody></table></div>
+}
+
+const TOPIC: Record<string, string> = { GENERAL: 'استفسار عام', SALES: 'طلب عرض/اشتراك', SUPPORT: 'دعم فني', PARTNERSHIP: 'شراكة' }
+const CST: Record<string, string> = { NEW: 'جديدة', READ: 'مقروءة', ARCHIVED: 'مؤرشفة' }
+function ContactMsgs() {
+  const [f, setF] = useState(''), [open, setOpen] = useState<string | null>(null)
+  const m = useP('/contact-messages' + (f ? `?status=${f}` : ''), [f])
+  const mark = async (id: string, status: string) => { await platform.call(`/contact-messages/${id}`, { method: 'PATCH', body: { status } }); m.load() }
+  return <div style={{ display: 'grid', gap: 12 }}>
+    <div className="row">{[['', 'الكل'], ['NEW', `جديدة${m.d?.new ? ` (${m.d.new})` : ''}`], ['READ', 'مقروءة'], ['ARCHIVED', 'مؤرشفة']].map(([k, l]) => <button key={k} className={'chip' + (f === k ? ' on' : '')} onClick={() => setF(k)}>{l}</button>)}</div>
+    {m.e && <div className="err">{m.e}</div>}
+    {m.d && !m.d.items.length && <div className="card mute">لا توجد رسائل.</div>}
+    {m.d?.items.map((x: any) => <div key={x.id} className="card" style={{ display: 'grid', gap: 6, borderInlineStart: x.status === 'NEW' ? '4px solid var(--red)' : undefined }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div><b>{x.name}</b>{x.company && <span className="mute"> · {x.company}</span>} <span className="pill">{TOPIC[x.topic] || x.topic}</span> <span className="mute small">{CST[x.status]}</span></div>
+        <span className="small mute ltr">{new Date(x.created_at).toLocaleString('en-GB')}</span></div>
+      <div className="small ltr" style={{ textAlign: 'right' }}><a href={`mailto:${x.email}`}>{x.email}</a>{x.phone && <> · <a href={`https://wa.me/${String(x.phone).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{x.phone}</a></>}</div>
+      <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8 }}>{open === x.id || x.message.length < 220 ? x.message : x.message.slice(0, 220) + '…'}</div>
+      <div className="row">{x.message.length >= 220 && <button className="btn s ghost" onClick={() => setOpen(open === x.id ? null : x.id)}>{open === x.id ? 'أقل' : 'عرض الكل'}</button>}
+        {x.status !== 'READ' && <button className="btn s" onClick={() => mark(x.id, 'READ')}>تعليم كمقروءة</button>}
+        {x.status !== 'ARCHIVED' && <button className="btn s ghost" onClick={() => mark(x.id, 'ARCHIVED')}>أرشفة</button>}
+        {x.status !== 'NEW' && <button className="btn s ghost" onClick={() => mark(x.id, 'NEW')}>إعادة كجديدة</button>}</div>
+    </div>)}
+  </div>
 }

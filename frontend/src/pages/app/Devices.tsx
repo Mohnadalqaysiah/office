@@ -31,7 +31,7 @@ export default function Devices() {
         {isMobile() ? <div className="mute small">افتح هذه الصفحة من الكمبيوتر لتحميل التطبيق.</div> : <>
           <ol style={{ margin: 0, paddingInlineStart: 20, display: 'grid', gap: 8 }}>
             <li>حمّل التطبيق:
-              <div className="row" style={{ marginTop: 6 }}><a className="btn" href={DL + 'VirtualOffice-Windows.zip'}>ويندوز</a><a className="btn" href={DL + 'VirtualOffice-macOS.zip'}>ماك</a></div>
+              <div className="row" style={{ marginTop: 6 }}><a className="btn" href={DL + 'Injaz-Windows.zip'}>ويندوز</a><a className="btn" href={DL + 'Injaz-macOS.zip'}>ماك</a></div>
               <div className="mute small" style={{ marginTop: 4 }}>ويندوز: فك الضغط وافتح الملف. إذا ظهرت رسالة "Windows protected your PC" اضغط More info ثم Run anyway. ماك: كليك يمين على التطبيق ثم "فتح".</div></li>
             <li>اضغط الزر لإنشاء رمز الربط، وانسخه في التطبيق:
               <div className="row" style={{ marginTop: 6 }}><button className="btn p" onClick={async () => { setE(''); try { setCode(await api('/api/v1/me/devices/enrollment-code', { method: 'POST' })) } catch (x) { setE(errText(x)) } }}>إنشاء رمز ربط</button></div>

@@ -322,7 +322,9 @@ def test_T16_static_scan_privileged_paths_and_no_raw_shared_state():
                         # device signature check: device looked up by id before the tenant is known (as agent.py)
                         "attendance_security.py", "security.py",
                         # user names (users table is global) for chat / call display; realtime call log
-                        "comm.py", "ws.py"}
+                        "comm.py", "ws.py",
+                        # public contact form: platform-only table, no tenant data
+                        "public.py"}
     for f in root.rglob("*.py"):
         src = f.read_text()
         assert "import redis" not in src

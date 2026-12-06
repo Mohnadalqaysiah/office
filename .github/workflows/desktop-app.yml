@@ -1,6 +1,6 @@
 # Builds the attendance app (agent/vc_desktop.py) for Windows and macOS and publishes it as a GitHub release.
 # Run it from the Actions tab ("Run workflow"), or push a tag like desktop-v0.2.0.
-# The website links to releases/latest/download/VirtualOffice-Windows.zip and VirtualOffice-macOS.zip.
+# The website links to releases/latest/download/Injaz-Windows.zip and Injaz-macOS.zip.
 # Set the repository variable VC_SERVER_URL (Settings -> Secrets and variables -> Actions -> Variables) to your
 # server, e.g. https://office.moshdev.com, so employees only paste the link code.
 name: desktop-app
@@ -20,9 +20,9 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            asset: VirtualOffice-Windows.zip
+            asset: Injaz-Windows.zip
           - os: macos-latest      # Apple Silicon (M1 and newer)
-            asset: VirtualOffice-macOS.zip
+            asset: Injaz-macOS.zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
@@ -46,20 +46,20 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          pyinstaller --noconfirm --onefile --windowed --name VirtualOffice --icon icon.png --add-data "build_config.json;." \
+          pyinstaller --noconfirm --onefile --windowed --name Injaz --icon icon.png --add-data "build_config.json;." \
             --hidden-import _cffi_backend --collect-binaries nacl vc_desktop.py
-          timeout 120 ./dist/VirtualOffice.exe --selftest "$PWD/selftest.json" || true
+          timeout 120 ./dist/Injaz.exe --selftest "$PWD/selftest.json" || true
           for i in $(seq 1 30); do [ -f selftest.json ] && break; sleep 2; done
           cat selftest.json && grep -q '"ok": true' selftest.json
-          cd dist && 7z a ../${{ matrix.asset }} VirtualOffice.exe
+          cd dist && 7z a ../${{ matrix.asset }} Injaz.exe
       - name: Build (macOS)
         if: runner.os == 'macOS'
         run: |
-          pyinstaller --noconfirm --windowed --name VirtualOffice --icon icon.png --add-data "build_config.json:." \
-            --hidden-import _cffi_backend --collect-binaries nacl --osx-bundle-identifier com.virtualoffice.attendance vc_desktop.py
-          timeout 120 ./dist/VirtualOffice.app/Contents/MacOS/VirtualOffice --selftest "$PWD/selftest.json" || true
+          pyinstaller --noconfirm --windowed --name Injaz --icon icon.png --add-data "build_config.json:." \
+            --hidden-import _cffi_backend --collect-binaries nacl --osx-bundle-identifier com.injaz.attendance vc_desktop.py
+          timeout 120 ./dist/Injaz.app/Contents/MacOS/Injaz --selftest "$PWD/selftest.json" || true
           cat selftest.json && grep -q '"ok": true' selftest.json
-          ditto -c -k --keepParent dist/VirtualOffice.app ${{ matrix.asset }}
+          ditto -c -k --keepParent dist/Injaz.app ${{ matrix.asset }}
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
@@ -77,10 +77,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('desktop-build-{0}', github.run_number) }}
-          name: "تطبيق الحضور ${{ github.ref_name }}"
+          name: "إنجاز: تطبيق الحضور ${{ github.ref_name }}"
           make_latest: true
           files: out/*.zip
           body: |
             تطبيق الحضور للكمبيوتر (ويندوز / ماك Apple Silicon).
-            Windows: فك الضغط وافتح VirtualOffice.exe — إذا ظهرت "Windows protected your PC" اضغط More info ثم Run anyway.
+            Windows: فك الضغط وافتح Injaz.exe — إذا ظهرت "Windows protected your PC" اضغط More info ثم Run anyway.
             macOS: فك الضغط، انقل التطبيق إلى Applications، ثم كليك يمين > فتح في أول مرة.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Virtual Company — desktop attendance agent (MVP, Python).
+"""Injaz (إنجاز) — desktop attendance agent (MVP, Python).
 
 Transparent by design: it prints every event it sends. It never records keystrokes, screen
 contents, camera or microphone. It only knows: clock in/out, breaks, meetings, whether the
@@ -228,7 +228,7 @@ def run():
     c = Client(cfg)
     pol = c.policy()
     p = pol["policy"]
-    print(f"Virtual Company agent {VERSION} — {pol['organization']}")
+    print(f"Injaz agent {VERSION} — {pol['organization']}")
     print("Monitoring is ACTIVE and visible. Collected:", ", ".join(k for k, v in p.items() if v is True) or "attendance only")
     print("Never collected: keystroke contents, screenshots, camera, microphone.\n")
     c.send("employee.clocked_in")

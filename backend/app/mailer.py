@@ -11,7 +11,7 @@ def send_invitation(to: str, org_name: str, link: str) -> bool:
     if not settings.smtp_host or to.endswith(".demo"):
         return False
     msg = EmailMessage()
-    msg["Subject"] = f"دعوة للانضمام إلى {org_name} — Virtual Company"
+    msg["Subject"] = f"دعوة للانضمام إلى {org_name} — إنجاز"
     msg["From"] = settings.smtp_from or settings.smtp_user
     msg["To"] = to
     msg.set_content(f"تمت دعوتك للانضمام إلى مساحة عمل {org_name}.\n\nلقبول الدعوة افتح الرابط التالي (صالح 7 أيام):\n{link}\n\n"

@@ -46,6 +46,7 @@ export default function Shell() {
           {s.orgs.length > 1 && <select aria-label="تبديل الشركة" value={o.id} onChange={async e => { await s.switchOrg(e.target.value); nav('/app') }}>{s.orgs.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
           <div className="mute small" style={{ padding: '0 6px' }}>{s.user?.full_name}<br /><span className="ltr">{s.user?.email}</span></div>
           <button className="btn s ghost" onClick={async () => { await s.logout(); nav('/') }}>تسجيل الخروج</button>
+          <a href="/" target="_blank" rel="noreferrer" className="powered" aria-label="مدعوم من إنجاز"><span>مدعوم من</span><img src="/brand/injaz-logo-inverse.svg" alt="إنجاز" /></a>
         </div>
       </aside>
       <div style={{ minWidth: 0 }}>

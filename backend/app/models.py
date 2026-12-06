@@ -507,3 +507,18 @@ class MeetingRoom(Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = ts(default_now=True)
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class ContactMessage(Base):
+    """'Contact us' form on the public site; read by platform staff (not tenant data)."""
+    __tablename__ = "contact_messages"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(254))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    company: Mapped[str | None] = mapped_column(String(160))
+    topic: Mapped[str] = mapped_column(String(20), default="GENERAL")     # GENERAL | SALES | SUPPORT | PARTNERSHIP
+    message: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="NEW")        # NEW | READ | ARCHIVED
+    ip: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = ts(default_now=True)

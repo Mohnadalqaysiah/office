@@ -141,3 +141,18 @@ def test_cannot_call_across_companies(client):
         rid = client.get("/api/v1/comm/rooms", headers=H(a, org)).json()["items"][0]["id"]
         wx.send_json({"type": "meeting.join", "room_id": rid})
         assert recv(wx, "meeting.failed")["reason"] == "NOT_FOUND"
+
+
+def test_public_contact_form(client):
+    from test_isolation import platform_token
+    ok = {"name": "سامر", "email": "samer@example.com", "topic": "SALES", "message": "نريد تجربة المنصة لفريق من 20 موظفاً", "consent": True}
+    assert client.post("/api/v1/public/contact", json=ok).status_code == 201
+    assert client.post("/api/v1/public/contact", json={**ok, "consent": False}).status_code == 422
+    assert client.post("/api/v1/public/contact", json={**ok, "website": "spam.example"}).status_code == 201   # honeypot: ignored
+    pa = {"authorization": f"Bearer {platform_token(client)}"}
+    items = client.get("/platform/v1/contact-messages", headers=pa).json()["items"]
+    mine = [m for m in items if m["email"] == "samer@example.com"]
+    assert len(mine) == 1 and mine[0]["topic"] == "SALES"
+    assert client.patch(f"/platform/v1/contact-messages/{mine[0]['id']}", json={"status": "READ"}, headers=pa).status_code == 200
+    # a company user cannot read them
+    assert client.get("/platform/v1/contact-messages").status_code == 401

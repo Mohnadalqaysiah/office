@@ -11,7 +11,7 @@ export default function Login() {
     try { await s.login(email.trim(), pw); nav(q.get('next') || '/app') } catch (x) { setE(errText(x)) } finally { setBusy(false) }
   }
   return (
-    <div className="pub"><form className="card authcard" onSubmit={submit}>
+    <div className="pub"><Link to="/" aria-label="إنجاز: الرئيسية" style={{ marginBottom: 18 }}><img src="/brand/injaz-logo.svg" alt="إنجاز Injaz" style={{ height: 48, display: "block" }} /></Link><form className="card authcard" onSubmit={submit}>
       <h1>تسجيل الدخول</h1><p className="mute">ادخل إلى مساحة عمل شركتك.</p>
       <div style={{ display: 'grid', gap: 12, marginTop: 12 }}>
         <label className="f"><span>البريد الإلكتروني</span><input type="email" autoComplete="email" className="ltr" value={email} onChange={x => setEmail(x.target.value)} required /></label>

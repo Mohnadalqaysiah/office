@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100.0 120.0" width="100" height="120"><style>
+.m-arch{transform-box:fill-box;transform-origin:50% 100%;animation:arch .7s cubic-bezier(.2,.9,.3,1.2) both}
+.m-check{stroke-dasharray:90;stroke-dashoffset:90;animation:draw .55s .55s cubic-bezier(.6,0,.2,1) forwards}
+.m-dot{transform-box:fill-box;transform-origin:50% 50%;animation:pop .5s 1.05s cubic-bezier(.2,1.6,.4,1) both}
+.m-word{animation:rise .7s .35s cubic-bezier(.2,.8,.2,1) both}
+.m-word .w-dot{transform-box:fill-box;transform-origin:50% 50%;animation:pop .45s 1.25s cubic-bezier(.2,1.6,.4,1) both}
+.m-sub{animation:fade .8s 1.3s both}
+@keyframes arch{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{0%{transform:scale(0) rotate(-90deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes rise{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;stroke-dashoffset:0!important}}
+</style><path class="m-arch" d="M0 120V50A50 50 0 0 1 100 50V120Z" fill="#1E2445"/><path class="m-check" d="M25 74 43 92 77 52" fill="none" stroke="#EFE6D8" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path class="m-dot" d="M76 21 87 32 76 43 65 32Z" fill="#FF3B3B"/></svg>
