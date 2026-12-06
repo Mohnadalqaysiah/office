@@ -20,6 +20,10 @@ import Devices from './pages/app/Devices'
 import Security from './pages/app/Security'
 import Onboarding from './pages/app/Onboarding'
 import PlatformApp from './pages/platform/PlatformApp'
+import Chat from './pages/app/Chat'
+import Meetings from './pages/app/Meetings'
+import { CommProvider } from './comm/CommProvider'
+import { CommOverlay } from './comm/CommUI'
 
 const Office = lazy(() => import('./pages/app/Office'))
 const Studio = lazy(() => import('./pages/app/Studio'))
@@ -35,7 +39,9 @@ function Protected({ children }: { children: ReactNode }) {
 const Wait = () => <div className="pub"><div className="mute">جارٍ تحميل المحرك ثلاثي الأبعاد…</div></div>
 
 export default function App() {
+  const s = useSession()
   return (
+    <CommProvider key={s.ctx?.organization.id || 'none'}>
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
@@ -48,6 +54,8 @@ export default function App() {
         <Route path="me" element={<MyWork />} />
         <Route path="avatar" element={<Suspense fallback={<Wait />}><Studio /></Suspense>} />
         <Route path="devices" element={<Devices />} />
+        <Route path="chat" element={<Chat />} />
+        <Route path="meetings" element={<Meetings />} />
         <Route path="security" element={<Security />} />
         <Route path="employees" element={<Employees />} />
         <Route path="departments" element={<Departments />} />
@@ -60,5 +68,7 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    {s.ctx && <CommOverlay />}
+    </CommProvider>
   )
 }

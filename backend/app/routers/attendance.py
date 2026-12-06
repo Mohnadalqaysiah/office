@@ -57,8 +57,9 @@ def me_action(action: str, request: Request, body: ActBody | None = None, device
         err(404, "NOT_FOUND")
     if action == "clock-in" and not ctx.org.settings.get("allow_web_clock_in", True) and device is None:
         err(403, "WEB_CLOCK_IN_DISABLED", "Your company requires the desktop agent to clock in")
+    src = "WEB"
     if action in PRESENCE_ACTIONS:
-        require_device(ctx.org, device, ctx.membership_id, request)
+        src = require_device(ctx.org, device, ctx.membership_id, request, can_mobile=ctx.can("presence.mobile"))
     me = _me(ctx)
     dev_id = device.id if device is not None else None
     meta = {"source": "web"}
@@ -80,8 +81,9 @@ def me_action(action: str, request: Request, body: ActBody | None = None, device
         ps = ctx.db.get(PresenceState, me.id)
         if ps and ps.state not in ("OFFLINE", "CLOCKED_OUT"):
             err(409, "INVALID_TRANSITION", f"employee.clocked_in not allowed from {ps.state}", state=ps.state)
-        extra = evaluate_clock_in(ctx.db, ctx.org, me, ip, dev_id)
-    return apply_event(ctx.db, ctx.org, me, ACTIONS[action], meta, source="WEB", device_id=dev_id, session_extra=extra)
+        extra = evaluate_clock_in(ctx.db, ctx.org, me, ip, dev_id, mobile=src == "MOBILE")
+    return apply_event(ctx.db, ctx.org, me, ACTIONS[action], meta, source="MOBILE" if src == "MOBILE" else "WEB",
+                       device_id=dev_id, session_extra=extra)
 
 
 def _sessions(ctx, prof_ids, start, end):

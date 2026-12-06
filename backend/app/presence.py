@@ -139,6 +139,11 @@ def apply_event(db: Session, org: Organization, profile: EmployeeProfile, etype:
     elif etype == "employee.break_ended":
         for b in db.execute(select(BreakSession).where(BreakSession.employee_profile_id == profile.id, BreakSession.ended_at.is_(None))).scalars():
             b.ended_at = t
+    if etype == "employee.clocked_in":
+        ps.mobile = source == "MOBILE"
+        ps.confirmed_at = t
+    elif etype == "employee.activity_changed" and meta.get("activity") == "active":
+        ps.confirmed_at = t
     if etype in ("employee.heartbeat", "employee.clocked_in", "employee.device_reconnected", "employee.activity_changed"):
         ps.last_heartbeat_at = t
         if device_id:

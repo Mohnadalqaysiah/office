@@ -320,14 +320,16 @@ def test_T16_static_scan_privileged_paths_and_no_raw_shared_state():
     allowed_platform = {"db.py", "auth.py", "platform.py", "agent.py", "background.py", "main.py", "seed.py", "people.py",
                         "office.py", "attendance.py", "org.py",
                         # device signature check: device looked up by id before the tenant is known (as agent.py)
-                        "attendance_security.py", "security.py"}
+                        "attendance_security.py", "security.py",
+                        # user names (users table is global) for chat / call display; realtime call log
+                        "comm.py", "ws.py"}
     for f in root.rglob("*.py"):
         src = f.read_text()
         assert "import redis" not in src
         if "platform_session(" in src:
             assert f.name in allowed_platform, f"privileged DB session used in {f}"
     # privileged sessions inside tenant routers are only used for global user names / identity lookups
-    for name in ("people.py", "office.py", "attendance.py", "org.py", "security.py"):
+    for name in ("people.py", "office.py", "attendance.py", "org.py", "security.py", "comm.py"):
         src = (root / "routers" / name).read_text()
         for m in re.finditer(r"with platform_session\(\) as \w+:\n(.*\n){1,3}", src):
             assert "User" in m.group(0), f"{name}: privileged session must only read users"

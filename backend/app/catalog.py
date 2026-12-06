@@ -11,17 +11,28 @@ PERMISSIONS = {
     "announcements.publish": "ORG", "reports.view": "DEPARTMENT", "audit.view": "ORG",
     "billing.manage": "ORG", "subscription.view": "ORG", "devices.manage": "DEPARTMENT",
     "self.attendance": "SELF", "self.activity": "SELF", "self.avatar": "SELF", "self.devices": "SELF",
+    # communication (role defaults below; admins can grant / revoke per person)
+    "comm.chat": "SELF", "comm.call": "SELF", "comm.meeting.join": "SELF", "comm.meeting.host": "ORG",
+    "presence.mobile": "SELF",
+}
+# what an admin may grant or revoke for one person, on top of their role
+GRANTABLE = {
+    "comm.chat": ("المحادثات الفورية", "Instant chat"),
+    "comm.call": ("الاتصال الصوتي", "Voice calls"),
+    "comm.meeting.join": ("الانضمام للاجتماعات الصوتية", "Join voice meetings"),
+    "comm.meeting.host": ("إنشاء غرف الاجتماعات وإدارتها", "Create and manage meeting rooms"),
+    "presence.mobile": ("تسجيل الحضور من الموبايل", "Clock in from mobile"),
 }
 
 _ALL = list(PERMISSIONS)
-_SELF = [p for p in _ALL if p.startswith("self.")] + ["organization.view", "office.view"]
+_SELF = [p for p in _ALL if p.startswith("self.")] + ["organization.view", "office.view", "comm.chat", "comm.call", "comm.meeting.join"]
 _HR = _SELF + ["employees.view", "employees.invite", "employees.manage", "roles.assign", "departments.manage",
                "attendance.view", "attendance.manage", "attendance.export", "activity.view", "monitoring.configure",
                "schedules.manage", "avatars.policy.manage", "avatars.reset", "announcements.publish", "reports.view",
-               "subscription.view", "devices.manage"]
+               "subscription.view", "devices.manage", "comm.meeting.host"]
 _ADMIN = sorted(set(_HR + ["organization.manage", "office.manage", "audit.view"]))
 _DEPT = _SELF + ["employees.view", "employees.invite", "employees.manage", "attendance.view", "attendance.manage",
-                 "attendance.export", "activity.view", "avatars.reset", "reports.view", "devices.manage"]
+                 "attendance.export", "activity.view", "avatars.reset", "reports.view", "devices.manage", "comm.meeting.host"]
 
 # key: (name_ar, name_en, rank, permissions, department_scoped_permissions)
 SYSTEM_ROLES = {

@@ -4,6 +4,7 @@ import { api, errText } from '../../api'
 import { OfficeView, STATE_AR, STATE_COLORS, type Emp } from '../../engine/office'
 import { useLive } from '../../live'
 import { useSession } from '../../session'
+import { useComm } from '../../comm/CommProvider'
 import { StatePill, Timeline, dur, fmtTime, initials } from '../../components/ui'
 import { useWebAgent } from '../../webagent'
 import { attend } from '../../device'
@@ -157,6 +158,7 @@ function Profile({ e, onClose, onFocus }: { e: Emp, onClose: () => void, onFocus
       </div>
       <div className="sb">
         <StatePill state={e.presence.state} /> <span className="mute small">منذ {fmtTime(e.presence.since)}</span>
+        <ContactRow employeeId={e.id} />
         <div className="kv">
           <div><span>المكتب</span><b className="ltr">{e.desk_ref || '—'}</b></div>
           {e.detail ? <>
@@ -175,4 +177,15 @@ function Profile({ e, onClose, onFocus }: { e: Emp, onClose: () => void, onFocus
       </div>
     </div>
   )
+}
+
+/** Message / call a colleague straight from the 3D office. */
+function ContactRow({ employeeId }: { employeeId: string }) {
+  const c = useComm(), nav = useNavigate()
+  const m = c.members.find(x => x.employee_id === employeeId)
+  if (!m || m.me || !c.can('comm.chat')) return null
+  return <div className="row" style={{ margin: '10px 0' }}>
+    {m.can_chat && <button className="btn s" onClick={() => nav(`/app/chat?to=${m.member_id}`)}>💬 رسالة</button>}
+    {c.can('comm.call') && m.can_call && <button className="btn s p" disabled={!m.online || c.call.phase !== 'idle'} onClick={() => c.startCall(m.member_id)}>📞 {m.online ? 'اتصال صوتي' : 'غير متصل'}</button>}
+  </div>
 }

@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     smtp_from: str = ""
 
     heartbeat_expiry_seconds: int = 90
+    # voice: TURN relay (coturn, docker compose profile "voice"); empty = STUN only
+    turn_urls: str = ""          # e.g. "stun:office.example.com:3478,turn:office.example.com:3478?transport=udp,turn:office.example.com:3478?transport=tcp"
+    turn_secret: str = ""
     static_dir: str = "static"
     run_background: bool = True
     show_demo_accounts: bool = True   # lists demo (.demo) accounts on the landing page; set false in production

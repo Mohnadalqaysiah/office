@@ -122,6 +122,7 @@ function EmployeeDrawer({ id, depts, roles, onClose, onChanged }: any) {
             <select value={role || d.role} onChange={x => setRole(x.target.value)}>{roles.filter((r: any) => r.assignable || r.key === d.role).map((r: any) => <option key={r.key} value={r.key}>{r.name_ar}</option>)}</select>
             {(role || d.role) === 'DEPARTMENT_MANAGER' && <div className="row">{depts.map((x: any) => <label key={x.id} className="row" style={{ gap: 4 }}><input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={scopes.includes(x.id)} onChange={ev => setScopes(ev.target.checked ? [...scopes, x.id] : scopes.filter(y => y !== x.id))} />{x.name}</label>)}</div>}
             <button className="btn s" onClick={() => act(() => api(`/api/v1/employees/${id}/role`, { method: 'PUT', body: { role_key: role || d.role, department_ids: scopes } }), 'تم تغيير الدور')}>حفظ الدور</button>
+            <Grants mid={d.membership_id} />
           </div>}
           {s.can('employees.manage') && <div className="row" style={{ marginTop: 16 }}>
             {d.status === 'ACTIVE' ? <button className="btn s" onClick={() => act(() => api(`/api/v1/employees/${id}/suspend`, { method: 'POST' }), 'تم الإيقاف')}>إيقاف مؤقت</button>
@@ -143,5 +144,21 @@ function EditFields({ d, depts, save }: any) {
     <label className="f"><span>المسمى الوظيفي</span><input value={f.job_title} onChange={x => setF({ ...f, job_title: x.target.value })} /></label>
     <label className="f"><span>القسم</span><select value={f.department_id} onChange={x => setF({ ...f, department_id: x.target.value })}><option value="">بدون</option>{depts.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
     <button className="btn s" style={{ gridColumn: '1/-1' }} onClick={() => save({ job_title: f.job_title || null, department_id: f.department_id || null })}>حفظ البيانات</button>
+  </div>
+}
+
+/** Per-person features on top of the role: chat, calls, meetings, hosting rooms, presence from the phone. */
+function Grants({ mid }: { mid: string }) {
+  const g = useApi(`/api/v1/comm/members/${mid}/permissions`, [mid])
+  const [e, setE] = useState('')
+  const set = async (key: string, val: boolean | null) => { setE(''); try { g.setData(await api(`/api/v1/comm/members/${mid}/permissions`, { method: 'PUT', body: { grants: { [key]: val } } })) } catch (x) { setE(errText(x)) } }
+  if (!g.data) return null
+  return <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
+    <h3>ميزات التواصل والحضور لهذا الشخص</h3>
+    {g.data.items.map((x: any) => <div key={x.key} className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+      <label className="row" style={{ gap: 8, flexWrap: 'nowrap' }}><input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={x.effective} onChange={ev => set(x.key, ev.target.checked === x.from_role ? null : ev.target.checked)} />
+        <span>{x.name_ar}</span></label>
+      <span className="small mute">{x.override === null || x.override === undefined ? (x.from_role ? 'من الدور' : '') : x.override ? 'ممنوحة خصيصاً' : 'مسحوبة خصيصاً'}</span></div>)}
+    {e && <div className="err">{e}</div>}
   </div>
 }

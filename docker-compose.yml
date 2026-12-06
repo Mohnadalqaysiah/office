@@ -1,5 +1,6 @@
 # Local:       docker compose up -d --build                      -> http://localhost:8000
 # Production:  docker compose --profile prod up -d --build        -> https://$DOMAIN (Caddy, automatic TLS)
+# Voice relay: add --profile voice (coturn on the host network: UDP/TCP 3478 + UDP 49160-49200)
 services:
   db:
     image: postgres:16-alpine
@@ -54,6 +55,41 @@ services:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+
+  # TURN relay for voice calls when two people cannot connect directly (mobile data, strict NAT).
+  # Credentials are short-lived (HMAC of TURN_SECRET), issued by the app; private/loopback addresses are refused,
+  # so the relay cannot be used to reach other services on this server.
+  turn:
+    image: coturn/coturn:4.14.0-r0
+    profiles: ["voice"]
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:?set TURN_SECRET in .env}
+      - --realm=${DOMAIN:-localhost}
+      - --external-ip=${TURN_EXTERNAL_IP:?set TURN_EXTERNAL_IP (server public IP) in .env}
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --total-quota=60
+      - --user-quota=6
+      - --stale-nonce=600
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --log-file=stdout
 
 volumes:
   appdata:

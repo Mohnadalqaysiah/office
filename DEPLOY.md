@@ -104,3 +104,18 @@ server {
 
 يُبنى من GitHub: تبويب **Actions** ← **desktop-app** ← **Run workflow**. يُنشر كإصدار (Release)، وصفحة "أجهزتي" في الموقع تحمّل آخر إصدار تلقائياً.
 عنوان الخادم المدمج في التطبيق: متغير المستودع `VC_SERVER_URL` (افتراضياً `https://office.moshdev.com`).
+
+## الاتصال الصوتي والاجتماعات (اختياري لكنه موصى به)
+
+الصوت يمر مباشرة بين أجهزة الموظفين. عندما لا يستطيع جهازان الاتصال مباشرة (إنترنت الموبايل أو شبكات الشركات)، يمر عبر خادم TURN (coturn) على نفس السيرفر.
+
+1. في `.env`:
+   ```
+   TURN_SECRET=<openssl rand -hex 32>
+   TURN_EXTERNAL_IP=<عنوان IP العام للسيرفر>
+   TURN_URLS=stun:office.example.com:3478,turn:office.example.com:3478?transport=udp,turn:office.example.com:3478?transport=tcp
+   ```
+2. افتح المنافذ: `ufw allow 3478/udp && ufw allow 3478/tcp && ufw allow 49160:49200/udp` (وفي جدار الحماية لدى مزوّد السيرفر إن وُجد).
+3. شغّل: `docker compose --profile voice up -d` ثم `docker compose up -d app` لتحميل الإعدادات.
+
+coturn يرفض أي عنوان داخلي أو محلي، فلا يمكن استخدامه للوصول لخدمات أخرى على السيرفر. بدون TURN تعمل المكالمات عبر STUN فقط، وقد تفشل بين بعض الشبكات.

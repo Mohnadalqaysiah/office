@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useSession } from '../../session'
+import { useComm } from '../../comm/CommProvider'
 
 export default function Shell() {
-  const s = useSession(), nav = useNavigate(), loc = useLocation()
+  const s = useSession(), nav = useNavigate(), loc = useLocation(), comm = useComm()
   const [open, setOpen] = useState(false)
   useEffect(() => setOpen(false), [loc.pathname])
   const o = s.ctx!.organization
@@ -11,6 +12,8 @@ export default function Shell() {
     ['/office', 'المكتب الافتراضي ثلاثي الأبعاد', 'office.view'],
     ['/app', 'نظرة عامة', 'reports.view'],
     ['/app/me', 'حضوري وعملي', 'self.attendance'],
+    ['/app/chat', 'المحادثات', 'comm.chat'],
+    ['/app/meetings', 'الاجتماعات الصوتية', 'comm.meeting.join'],
     ['/app/avatar', 'شخصيتي (استوديو)', 'self.avatar'],
     ['/app/devices', 'أجهزتي وتطبيق الحضور', 'self.devices'],
   ]
@@ -25,7 +28,9 @@ export default function Shell() {
     ['/app/audit', 'سجل التدقيق', 'audit.view'],
   ]
   const vis = (l: [string, string, string | null][]) => l.filter(([, , p]) => !p || s.can(p))
-  const link = ([to, label]: [string, string, string | null]) => <NavLink key={to} to={to} end={to === '/app'} className={({ isActive }) => 'nav' + (isActive ? ' active' : '')}>{label}</NavLink>
+  const badge = (to: string) => to === '/app/chat' && comm.unread > 0 ? <span className="badge" style={{ marginInlineStart: 'auto' }}>{comm.unread}</span>
+    : to === '/app/meetings' && comm.meeting.roomId ? <span className="dot" style={{ background: 'var(--teal)', marginInlineStart: 'auto' }} /> : null
+  const link = ([to, label]: [string, string, string | null]) => <NavLink key={to} to={to} end={to === '/app'} className={({ isActive }) => 'nav' + (isActive ? ' active' : '')} style={{ display: 'flex', alignItems: 'center' }}>{label}{badge(to)}</NavLink>
   return (
     <div className="shell">
       <aside className={'side' + (open ? ' open' : '')}>
@@ -44,7 +49,7 @@ export default function Shell() {
         </div>
       </aside>
       <div style={{ minWidth: 0 }}>
-        <div className="mobile-top"><button className="btn s" onClick={() => setOpen(!open)} aria-label="القائمة">☰</button><b>{o.name}</b><button className="btn s p" style={{ marginInlineStart: 'auto' }} onClick={() => nav('/office')}>المكتب 3D</button></div>
+        <div className="mobile-top"><button className="btn s" onClick={() => setOpen(!open)} aria-label="القائمة">☰{comm.unread > 0 && <span className="badge">{comm.unread}</span>}</button><b>{o.name}</b><button className="btn s p" style={{ marginInlineStart: 'auto' }} onClick={() => nav('/office')}>المكتب 3D</button></div>
         {open && <div className="overlay" style={{ zIndex: 45, background: 'rgba(0,0,0,.4)' }} onClick={() => setOpen(false)} />}
         <main className="main"><Outlet /></main>
       </div>

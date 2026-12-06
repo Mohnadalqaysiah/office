@@ -21,7 +21,7 @@ from sqlalchemy import select
 
 from . import netinfo
 from .db import platform_session, tenant_session
-from .models import AttendanceSession, Device, EmployeeProfile, KnownNetwork, Organization
+from .models import AttendanceSession, Device, EmployeeProfile, KnownNetwork, Organization, PresenceState
 from .security import now
 from .services import audit
 from .tenant import err
@@ -38,7 +38,8 @@ def security(org: Organization) -> dict:
             "max_devices": int(s.get("max_devices", 2)),
             "network_mode": s.get("network_mode", "flag"),
             "country_mode": s.get("country_mode", "flag"),
-            "allowed_countries": s.get("allowed_countries") or [org.country]}
+            "allowed_countries": s.get("allowed_countries") or [org.country],
+            "mobile_check_minutes": int(s.get("mobile_check_minutes", 30))}
 
 
 def validate_settings(d: dict):
@@ -49,6 +50,8 @@ def validate_settings(d: dict):
             err(422, "INVALID_SETTING", k)
     if "max_devices" in d and not (isinstance(d["max_devices"], int) and 1 <= d["max_devices"] <= 5):
         err(422, "INVALID_SETTING", "max_devices")
+    if "mobile_check_minutes" in d and not (isinstance(d["mobile_check_minutes"], int) and 10 <= d["mobile_check_minutes"] <= 240):
+        err(422, "INVALID_SETTING", "mobile_check_minutes")
     if "require_device_approval" in d and not isinstance(d["require_device_approval"], bool):
         err(422, "INVALID_SETTING", "require_device_approval")
     if "allowed_countries" in d:
@@ -118,8 +121,11 @@ def check_device_limit(db, org: Organization, membership_id):
         err(409, "DEVICE_LIMIT", "remove an old device first", limit=security(org)["max_devices"])
 
 
-def require_device(org: Organization, device, membership_id, request: Request | None = None):
-    """Presence-proving actions (clock-in, heartbeat, active/idle) need an approved device of this employee."""
+def require_device(org: Organization, device, membership_id, request: Request | None = None, can_mobile: bool = False) -> str:
+    """Presence-proving actions (clock-in, heartbeat, active/idle) need an approved device of this employee.
+    Returns the source: "DEVICE", "MOBILE" (phone, for people granted presence.mobile) or "WEB" (company allows any browser)."""
+    if device is None and can_mobile and request is not None and is_mobile(request.headers.get("user-agent")):
+        return "MOBILE"
     if device is not None:
         if device.membership_id != membership_id or device.organization_id != org.id:
             err(403, "DEVICE_EMPLOYEE_MISMATCH")
@@ -127,20 +133,24 @@ def require_device(org: Organization, device, membership_id, request: Request | 
             err(403, "DEVICE_PENDING_APPROVAL")
         if device.status != "ACTIVE":
             err(401, "DEVICE_REVOKED")
-        return
+        return "DEVICE"
     if security(org)["device_mode"] == "registered":
         if request is not None and is_mobile(request.headers.get("user-agent")):
             err(403, "MOBILE_NOT_ALLOWED")
         err(403, "DEVICE_REQUIRED")
+    return "WEB"
 
 
 def _known(db, profile: EmployeeProfile, key: str):
     return db.execute(select(KnownNetwork).where(KnownNetwork.employee_profile_id == profile.id, KnownNetwork.key == key)).scalar_one_or_none()
 
 
-def evaluate_clock_in(db, org: Organization, profile: EmployeeProfile, ip: str | None, device_id=None) -> dict:
-    """Decide on a clock-in from this IP. Returns the attendance-session fields; raises in block mode."""
-    sec = security(org)
+def evaluate_clock_in(db, org: Organization, profile: EmployeeProfile, ip: str | None, device_id=None, mobile=False) -> dict:
+    """Decide on a clock-in from this IP. Returns the attendance-session fields; raises in block mode.
+    Phones (presence.mobile) change networks all the time: only the country rule applies to them."""
+    sec = dict(security(org))
+    if mobile:
+        sec["network_mode"] = "off"
     info = netinfo.lookup(ip)
     fields = {"ip": ip, "device_id": device_id, "flags": []}
     if not info:
@@ -190,6 +200,9 @@ def evaluate_clock_in(db, org: Organization, profile: EmployeeProfile, ip: str |
 def check_heartbeat_network(db, org: Organization, profile: EmployeeProfile, ip: str | None):
     """Mid-session move to another network (e.g. a phone hotspot on the road): flag the open session once."""
     if security(org)["network_mode"] == "off":
+        return
+    ps = db.get(PresenceState, profile.id)
+    if ps is not None and ps.mobile:
         return
     info = netinfo.lookup(ip)
     if not info:

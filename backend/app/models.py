@@ -293,6 +293,8 @@ class PresenceState(Base):
     device_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     app: Mapped[str | None] = mapped_column(String(160))
     input_active: Mapped[bool] = mapped_column(Boolean, default=False)
+    mobile: Mapped[bool] = mapped_column(Boolean, default=False)        # present from a phone (permission presence.mobile)
+    confirmed_at: Mapped[datetime | None] = ts()                         # last "I'm here" from the phone
 
 
 class AttendanceSession(Base):
@@ -445,3 +447,63 @@ class Announcement(Base):
 # tables whose rows belong to exactly one organization -> RLS
 TENANT_TABLES = [t for t in Base.metadata.tables if "organization_id" in Base.metadata.tables[t].c] + ["organizations"]
 TENANT_TABLES = [t for t in TENANT_TABLES if t not in ("roles", "platform_audit_logs")]
+
+
+class MembershipPermission(Base):
+    """Per-person grant (granted=True) or revoke (granted=False) on top of the role, for GRANTABLE permissions."""
+    __tablename__ = "membership_permissions"
+    membership_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organization_memberships.id", ondelete="CASCADE"), primary_key=True)
+    permission_key: Mapped[str] = mapped_column(ForeignKey("permissions.key"), primary_key=True)
+    organization_id: Mapped[uuid.UUID] = org_fk()
+    granted: Mapped[bool] = mapped_column(Boolean, default=True)
+    set_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    set_at: Mapped[datetime] = ts(default_now=True)
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    id: Mapped[uuid.UUID] = pk()
+    organization_id: Mapped[uuid.UUID] = org_fk()
+    kind: Mapped[str] = mapped_column(String(8))     # DIRECT | GROUP | TEAM (department; department_id null = whole company)
+    title: Mapped[str | None] = mapped_column(String(120))
+    department_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    direct_key: Mapped[str | None] = mapped_column(String(80))   # "<mid>:<mid>" sorted, for DIRECT
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = ts(default_now=True)
+    last_message_at: Mapped[datetime | None] = ts()
+    __table_args__ = (UniqueConstraint("organization_id", "direct_key", name="uq_direct_conversation"),
+                      UniqueConstraint("organization_id", "kind", "department_id", name="uq_team_conversation"))
+
+
+class ConversationMember(Base):
+    __tablename__ = "conversation_members"
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), primary_key=True)
+    membership_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organization_memberships.id", ondelete="CASCADE"), primary_key=True)
+    organization_id: Mapped[uuid.UUID] = org_fk()
+    last_read_at: Mapped[datetime | None] = ts()
+    joined_at: Mapped[datetime] = ts(default_now=True)
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    id: Mapped[uuid.UUID] = pk()
+    organization_id: Mapped[uuid.UUID] = org_fk()
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    sender_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))   # membership; null = system
+    kind: Mapped[str] = mapped_column(String(8), default="TEXT")              # TEXT | CALL | SYSTEM
+    body: Mapped[str] = mapped_column(Text)
+    data: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = ts(default_now=True)
+    deleted_at: Mapped[datetime | None] = ts()
+    __table_args__ = (Index("ix_messages_conv_created", "conversation_id", "created_at"),)
+
+
+class MeetingRoom(Base):
+    __tablename__ = "meeting_rooms"
+    id: Mapped[uuid.UUID] = pk()
+    organization_id: Mapped[uuid.UUID] = org_fk()
+    name: Mapped[str] = mapped_column(String(80))
+    department_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))   # set = team room (its members only)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = ts(default_now=True)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)

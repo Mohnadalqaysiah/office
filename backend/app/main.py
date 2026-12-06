@@ -13,7 +13,7 @@ from .config import settings
 from .db import platform_session
 from .models import PlatformStaff, SubscriptionPlan, User
 from .presence import hub
-from .routers import agent, attendance, auth, avatar, office, org, people, platform, security, ws
+from .routers import agent, attendance, auth, avatar, comm, office, org, people, platform, security, ws
 from .security import hash_password
 
 
@@ -67,7 +67,7 @@ async def security_headers(request: Request, call_next):
     return r
 
 
-for r in (auth, people, org, office, attendance, security, avatar, agent, ws, platform):
+for r in (auth, people, org, office, attendance, security, comm, avatar, agent, ws, platform):
     app.include_router(r.router)
 
 

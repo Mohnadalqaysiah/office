@@ -72,6 +72,8 @@ export default function Security() {
           <label className="f"><span>شبكة إنترنت غير معتادة</span><select value={cfg.network_mode} onChange={e => setCfg({ ...cfg, network_mode: e.target.value })}>{Object.entries(MODE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label className="f"><span>تسجيل من خارج الدول المسموحة</span><select value={cfg.country_mode} onChange={e => setCfg({ ...cfg, country_mode: e.target.value })}>{Object.entries(MODE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         </div>
+        <label className="f" style={{ maxWidth: 420 }}><span>الحضور من الموبايل (لمن تمنحه الصلاحية من صفحة الموظف): اسأله "هل ما زلت تعمل؟" كل</span>
+          <select value={cfg.mobile_check_minutes} onChange={e => setCfg({ ...cfg, mobile_check_minutes: +e.target.value })}>{[15, 30, 45, 60, 90, 120].map(m => <option key={m} value={m}>{m} دقيقة</option>)}</select></label>
         <label className="f" style={{ maxWidth: 420 }}><span>الدول المسموحة (رموز من حرفين، مثل JO, SA, AE)</span><input className="ltr" value={countries} onChange={e => setCountries(e.target.value)} /></label>
         <div className="mute small">"منع" الشبكات يناسب الشركات التي يعمل موظفوها من مكتب بإنترنت ثابت. للعمل من البيت ننصح بـ "تنبيه فقط"، لأن عنوان الإنترنت المنزلي يتغير. VPN يمكنه إخفاء الدولة الحقيقية، لذلك الحماية الأساسية هي اعتماد الجهاز.</div>
         <button className="btn p" style={{ justifySelf: 'start' }} onClick={saveCfg}>حفظ السياسة</button>

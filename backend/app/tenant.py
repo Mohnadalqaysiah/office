@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import AppSession, set_tenant
-from .models import (Membership, MembershipDepartmentScope, Organization, Role, RolePermission, User,
+from .models import (Membership, MembershipDepartmentScope, MembershipPermission, Organization, Role, RolePermission, User,
                      UserSession, EmployeeProfile)
 from .security import decode_access_token, now
 
@@ -91,6 +91,9 @@ def build_context(db: Session, user_id: uuid.UUID, org_id: uuid.UUID, allow_lock
     if org.status in LOCKED_STATES and not (allow_locked_owner_paths and role.key == "COMPANY_OWNER"):
         err(423, "ORG_LOCKED", f"organization is {org.status}", status=org.status)
     perms, scoped = load_permissions(db, role.id)
+    for key, granted in db.execute(select(MembershipPermission.permission_key, MembershipPermission.granted)
+                                   .where(MembershipPermission.membership_id == m.id)).all():
+        (perms.add if granted else perms.discard)(key)      # per-person grants / revokes (GRANTABLE only)
     scope = set(db.execute(select(MembershipDepartmentScope.department_id)
                            .where(MembershipDepartmentScope.membership_id == m.id)).scalars())
     prof = db.execute(select(EmployeeProfile).where(EmployeeProfile.membership_id == m.id)).scalar_one_or_none()

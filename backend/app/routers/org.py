@@ -53,7 +53,8 @@ class OrgPatch(Strict):
     onboarding_completed: bool | None = None
 
 
-SECURITY_KEYS = {"device_mode", "require_device_approval", "max_devices", "network_mode", "country_mode", "allowed_countries"}
+SECURITY_KEYS = {"device_mode", "require_device_approval", "max_devices", "network_mode", "country_mode", "allowed_countries",
+                 "mobile_check_minutes"}
 SETTINGS_KEYS = {"working_days", "work_start", "work_end", "grace_minutes", "allow_web_clock_in", "office_visibility",
                  "name_tag", "demo_simulation"} | SECURITY_KEYS
 

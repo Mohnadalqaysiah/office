@@ -23,18 +23,38 @@ log = logging.getLogger("vc.bg")
 ACTIVE_HB = ("CLOCKED_IN", "WORKING", "IDLE", "IN_MEETING")
 
 
+MOBILE_EXPIRY = timedelta(minutes=5)    # phones pause pages in the background: allow a longer gap
+
+
 def sweep_once():
     cutoff = now() - timedelta(seconds=settings.heartbeat_expiry_seconds)
     with platform_session() as db:
         stale = db.execute(select(PresenceState.organization_id, PresenceState.employee_profile_id)
-                           .where(PresenceState.state.in_(ACTIVE_HB), PresenceState.last_heartbeat_at < cutoff)).all()
+                           .where(PresenceState.state.in_(ACTIVE_HB), PresenceState.mobile.is_(False), PresenceState.last_heartbeat_at < cutoff)).all()
+        stale += db.execute(select(PresenceState.organization_id, PresenceState.employee_profile_id)
+                            .where(PresenceState.state.in_(ACTIVE_HB), PresenceState.mobile.is_(True),
+                                   PresenceState.last_heartbeat_at < now() - MOBILE_EXPIRY)).all()
+        # phone presence: "still working?" must be confirmed every N minutes (company setting), else IDLE
+        unconfirmed = []
+        for ps, org in db.execute(select(PresenceState, Organization).join(Organization, Organization.id == PresenceState.organization_id)
+                                  .where(PresenceState.mobile.is_(True), PresenceState.state == "WORKING")).all():
+            minutes = int((org.settings or {}).get("mobile_check_minutes", 30))
+            if ps.confirmed_at and ps.confirmed_at < now() - timedelta(minutes=minutes + 5):
+                unconfirmed.append((org.id, ps.employee_profile_id))
         long_away = db.execute(select(PresenceState.organization_id, PresenceState.employee_profile_id)
                                .where(PresenceState.state == "AWAY", PresenceState.since < now() - timedelta(hours=6))).all()
+    for org_id, pid in unconfirmed:
+        with tenant_session(org_id) as db:
+            ps = db.get(PresenceState, pid)
+            if ps and ps.state == "WORKING":
+                apply_event(db, db.get(Organization, org_id), db.get(EmployeeProfile, pid), "employee.idle_detected",
+                            {"reason": "mobile_not_confirmed"}, source="SERVER", actor_client=False)
     for org_id, pid in stale:
         with tenant_session(org_id) as db:
             org, prof = db.get(Organization, org_id), db.get(EmployeeProfile, pid)
             ps = db.get(PresenceState, pid)
-            if ps.state in ACTIVE_HB and ps.last_heartbeat_at < cutoff:
+            lim = now() - MOBILE_EXPIRY if ps.mobile else cutoff
+            if ps.state in ACTIVE_HB and ps.last_heartbeat_at < lim:
                 apply_event(db, org, prof, "employee.device_disconnected",
                             {"reason": "heartbeat_expired", "last_heartbeat": ps.last_heartbeat_at.isoformat()},
                             source="SERVER", actor_client=False)
